@@ -4,20 +4,30 @@ The Android app accepts an explicit activity intent with typed extras, or a
 `ssvepprobe://run` URL. String extras use `--es`, integer extras use `--ei`. Extras
 take precedence over query parameters of the same name.
 
-## Preview one filled marker
+## Preview four directional pads
 
-The [drone illustration](../README.md) uses a solid green rectangle that moves for
-demonstration. The following command previews the same proportions at a **fixed**
-position, centered at (240, 320). The glasses draw the light field alone. There is no
-background photo, drone detector or flight connection. Use a stationary bench target.
+Look through the center of the arrangement at a stationary object. Four separate filled squares leave it visible. This reproduces the layout in the [drone illustration](../README.md) without the animation. Use a bench target. No camera, EEG or aircraft connection is required.
 
 ```sh
-adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --es boxes 136,284,208,72 --es style fill --ei bright 100 --ei seconds 10
+adb shell 'am start -a android.intent.action.VIEW -d "ssvepprobe://run?wave=preview&style=fill&boxes=222,236,36,36%3B222,368,36,36%3B96,302,36,36%3B348,302,36,36&bright=100&seconds=10" -p com.eegdrone.ssvepprobe'
 ```
 
-The companion URL is `ssvepprobe://run?wave=preview&boxes=136,284,208,72&style=fill&bright=100&seconds=10`.
-Changing the style to `ring` leaves the center open. Both preview styles keep the
-display intensity constant and ignore camera and flash requests.
+For a companion app, pass this URL to `openApp`. Each `%3B` separates two rectangles.
+
+```text
+ssvepprobe://run?wave=preview&style=fill&boxes=222,236,36,36%3B222,368,36,36%3B96,302,36,36%3B348,302,36,36&bright=100&seconds=10
+```
+
+| Index | Intended choice in the viewer’s frame | Top-left pixel | Center pixel |
+|---|---|---|---|
+| 0 | Up | (222, 236) | (240, 254) |
+| 1 | Down | (222, 368) | (240, 386) |
+| 2 | Left | (96, 302) | (114, 320) |
+| 3 | Right | (348, 302) | (366, 320) |
+
+Each pad is 36 × 36 display pixels. Their centers are offset from (240, 320) by 66 pixels vertically or 126 horizontally. The wider horizontal gap accommodates a wide object. The pads stay fixed if the viewer turns or the object moves. The positions describe an interface concept, not a flight coordinate system.
+
+This build draws only the four pads at a steady level. A decoder would need to distinguish sustained attention to a pad from ordinary observation, including the option to return no choice. Empty space at the center cannot by itself provide that decision.
 
 ## Reproduce the two stationary markers
 

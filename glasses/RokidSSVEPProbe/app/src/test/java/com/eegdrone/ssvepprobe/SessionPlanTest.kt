@@ -25,6 +25,22 @@ class SessionPlanTest {
         assertFalse(plan.allowCamera)
     }
 
+    @Test fun fourDirectionPreviewPreservesOrderAndLeavesTheCenterClear() {
+        val boxes = "222,236,36,36;222,368,36,36;96,302,36,36;348,302,36,36"
+        val plan = SessionPlan.parse("preview", boxes, null, 0)
+        assertEquals("preview", plan.wave)
+        assertEquals("fill", plan.targetStyle("fill"))
+        assertFalse(plan.allowCamera)
+        assertEquals(0L, plan.flashMs)
+        val centers = plan.boxes.map { (it.x + it.width / 2) to (it.y + it.height / 2) }
+        assertEquals(listOf(240 to 254, 240 to 386, 114 to 320, 366 to 320), centers)
+        // No pad enters the central 216 x 96 px region reserved for the object.
+        for (box in plan.boxes) {
+            assertTrue(box.x + box.width <= 132 || box.x >= 348 ||
+                box.y + box.height <= 272 || box.y >= 368)
+        }
+    }
+
     @Test fun activeBoxesKeepTheirFillDefaultAndAcceptRingOverride() {
         val plan = SessionPlan.parse("sine", pair, null, 0)
         assertEquals("fill", plan.targetStyle(null))

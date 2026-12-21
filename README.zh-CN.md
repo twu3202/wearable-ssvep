@@ -6,18 +6,18 @@
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/drone-still.jpg">
-  <img src="docs/images/drone-waveguide.gif" width="100%" alt="山谷中悬停的无人机，机身上叠加一块轻微移动的实心绿色光块。">
+  <img src="docs/images/drone-waveguide.gif" width="100%" alt="社区公园中的无人机，上、下、左、右各有一个独立的实心绿块。机身和螺旋桨清晰可见。">
 </picture>
 
-*光波导视野模拟 · [查看静帧](docs/images/drone-still.jpg)*。背景由 AI 生成。实心绿块缓慢移动，亮度恒定，动画没有实验频闪。当前应用没有接入无人机跟踪或飞控。
+*免手操控概念演示 · [查看静帧](docs/images/drone-still.jpg)*。四个独立的实心绿块分布在**同一架无人机周围**。公园背景由 AI 生成，缓慢轮流高亮只为说明四个选项，未展示实际刺激频闪或脑电解码结果。
 
-## 物体移动时，绿块应该留在哪里？
+## 看向哪个方块，就选择哪个方向
 
-想象你正看着上方的无人机。绿块跟随机身，能一直指向它，却也在视野中移动。把绿块锁在眼镜的显示坐标上，无人机又可能飞出框外。如果把绿块移到旁边，镜头和机身更容易看清，但两架无人机交错时，使用者可能认错绿块对应的对象。
+想象你透过眼镜直接看着面前的无人机。希望它往你视野的右边移动，就注视**右侧绿块**。其余三块分别代表左移、上升、下降。中间留空，机身和旋翼都能看清。
 
-这个取舍会影响稳态视觉诱发电位（SSVEP）实验。周期性的视觉刺激可以在脑电中诱发相应的稳态响应。在实验模式下，研究者给不同选项分配频率和相位，外部 EEG 系统同步记录后，就可以尝试判断使用者关注了哪一项。
+实验时，可以给每个绿块分配不同的亮度变化模式。周期性的视觉刺激能够诱发稳态视觉诱发电位（SSVEP），外部 EEG 解码器据此判断使用者关注的方向。还需要第五种结果，**不发指令**。只看飞机或扫视环境时，系统应保持静默。
 
-**本仓库实现刺激呈现和帧间隔记录。** 支持指定矩形、固定网格，以及人脸标记的跟随与锁定。脑电采集、意图解码、通用物体跟踪和设备控制仍需另行接入。
+**目前能做什么**　眼镜端可以呈现刺激、记录帧间隔、定位人脸。[四方向预览](docs/SESSIONS.md#preview-four-directional-pads)使用固定的显示坐标，绿块常亮。仓库尚未实现无人机跟踪、脑电解码或飞控连接。
 
 ## 先看不闪烁的预览
 
@@ -34,10 +34,10 @@ adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --
 
 > **频闪风险。** 主动刺激可能诱发光敏性发作。公开展示请保持静态预览，主动刺激先在无人佩戴的台架上验证。行走、驾驶及操作机械时请勿使用。涉及人的实验需进行适当的安全审查并有人监督。[光敏风险说明](https://www.epilepsy.com/what-is-epilepsy/seizure-triggers/photosensitivity)
 
-想看和无人机动图相同比例的**实心绿块**，可用当前版本运行下方命令。眼镜只叠加绿色光块，背景是你眼前的实景。绿块固定显示 10 秒。
+把静止的桌面物体放在视野中央，运行下方命令，可以看到**四个实心绿块**在四周常亮 10 秒。预览只绘制绿块，不带背景照片，也不连接无人机。
 
 ```sh
-adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --es boxes 136,284,208,72 --es style fill --ei bright 100 --ei seconds 10
+adb shell 'am start -a android.intent.action.VIEW -d "ssvepprobe://run?wave=preview&style=fill&boxes=222,236,36,36%3B222,368,36,36%3B96,302,36,36%3B348,302,36,36&bright=100&seconds=10" -p com.eegdrone.ssvepprobe'
 ```
 
 ## 四条实验路径

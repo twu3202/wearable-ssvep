@@ -6,18 +6,18 @@
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/drone-still.jpg">
-  <img src="docs/images/drone-waveguide.gif" width="100%" alt="A filled green patch moves gently over a hovering camera drone in an alpine valley.">
+  <img src="docs/images/drone-waveguide.gif" width="100%" alt="A camera drone hovers in a neighborhood park. Four separate solid green squares sit above, below, left and right of it. The aircraft stays clear.">
 </picture>
 
-*Concept view through the waveguide · [Still image](docs/images/drone-still.jpg).* The filled green patch moves over an AI-generated scene at constant brightness. It illustrates a placement problem. The app does not track or fly a drone, and this loop contains no experimental flicker.
+*Hands-free control concept · [Still image](docs/images/drone-still.jpg).* Four green pads sit **around one drone**. The slow highlights illustrate the four choices on an AI-generated park scene. They do not reproduce SSVEP flicker or show a decoded command.
 
-## What happens when the object moves?
+## Look at a direction, keep the drone in view
 
-Imagine watching the drone above. A patch that follows it stays aligned with the aircraft, but moves across the display. Freeze the patch and the drone can drift out of it. Move the patch to one side and the camera stays visible, but now the viewer has to associate the patch with the right object.
+Imagine watching a drone directly through the glasses. To request a move to the right, look at the **right-hand square**. The other three squares mean left, up and down in the viewer’s frame of reference. The center stays clear so you can see the aircraft and its rotors.
 
-The trade-off matters for a **steady-state visual evoked potential (SSVEP)**, a brain response to periodic visual stimulation. In an experiment, different targets can vary in brightness at different frequencies and phases. A synchronized EEG system can use those responses to estimate which target the viewer attends to.
+In an experiment, each square would have a distinct brightness pattern. Periodic visual stimulation evokes a **steady-state visual evoked potential (SSVEP)**. An external EEG decoder would use that response to infer the attended direction. A crucial fifth outcome is **no command**. Looking at the drone or scanning the scene should leave it alone.
 
-**This repository covers stimulus presentation and frame logging.** You can place rectangles, use a grid, or compare live and locked face markers. EEG acquisition, decoding, general object tracking and device control are separate work.
+**Available today** · The glasses render fixed targets, log frame intervals and can locate faces. The [four-pad preview](docs/SESSIONS.md#preview-four-directional-pads) draws a steady layout at fixed display coordinates. It has no drone tracking, EEG decoder or flight link.
 
 ## Try the still preview
 
@@ -34,10 +34,10 @@ Expect two stationary green outlines in the center band, with no camera request,
 
 > **Flashing light warning.** Active research modes can provoke seizures in susceptible people. Keep demonstrations in preview. Test active output on an unworn bench setup. Do not use while moving, driving or operating machinery. Human studies require appropriate safety review and supervision. See the [Epilepsy Foundation guidance](https://www.epilepsy.com/what-is-epilepsy/seizure-triggers/photosensitivity).
 
-To preview a **filled** rectangle with the same proportions as the drone overlay, use the current build and run the command below. The marker stays still for ten seconds. The glasses supply the green light and you supply the scene.
+To try the **four filled pads** around a stationary tabletop object, launch this ten-second preview. The positions are fixed. The preview does not show a background image or connect to any aircraft.
 
 ```sh
-adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --es boxes 136,284,208,72 --es style fill --ei bright 100 --ei seconds 10
+adb shell 'am start -a android.intent.action.VIEW -d "ssvepprobe://run?wave=preview&style=fill&boxes=222,236,36,36%3B222,368,36,36%3B96,302,36,36%3B348,302,36,36&bright=100&seconds=10" -p com.eegdrone.ssvepprobe'
 ```
 
 ## Choose a target source
