@@ -1,65 +1,73 @@
-# Getting the app onto the glasses
+# Build and install on Rokid Glasses
 
-Two routes. The cable is better, but the phone route needs no hardware at all.
+This is a development APK for the **Rokid Glasses** profile. The Android package is
+`com.eegdrone.ssvepprobe` and the entry point is `com.eegdrone.ssvepprobe.MainActivity`.
+The iOS route is optional. No vendor SDK is needed to build the standalone APK.
 
-## A. Over the phone, no cable (CXR-L)
+**Use the build from this checkout.** Earlier versions can start a full-field flash and
+flickering grid even when given unrecognized parameters. Check the installed build with
+the glasses off your face. Read the [safety note](../README.md#try-the-still-preview).
 
-Rokid's own CXR-L sample can push an APK to the glasses over local TCP, so a debug-signed
-build reaches the device with no adb involved.
+## Build
 
-The SDK and its sample are not redistributed here — get them from
-[Rokid's developer site](https://open.rokid.com/sdk?lang=zh). Then, in the sample:
+Use JDK 17 and install Android SDK Platform 34, Build Tools 34.0.0 and Platform Tools.
+Set `ANDROID_HOME` to your SDK directory, add its `platform-tools` to `PATH`, and set
+`JAVA_HOME` to the JDK. This repository uses an installed Gradle (tested with 9.6.1),
+without a Gradle wrapper. The first build needs access to the dependency repositories.
 
-1. **Drop `app-debug.apk` into the app target.** The sample looks for exactly that filename in
-   its bundle. Xcode's synchronised folders pick it up automatically if the project uses them;
-   otherwise check Build Phases -> Copy Bundle Resources by hand.
-
-2. **Initialise in `customApp` mode**, with `pageName` set to the glasses-side package
-   (`com.eegdrone.ssvepprobe`). App management is unavailable in `customView` mode and the
-   sample ships initialised that way, which is why the install button appears to be missing.
-   The two modes bind once per process and are mutually exclusive.
-
-3. **Point `openApp` at the right activity.** The sample hardcodes Rokid's own demo activity;
-   with your own `pageName` that component does not exist and the call returns `success=false`
-   while `installApp` still succeeds — a confusing combination. Use
-   `com.eegdrone.ssvepprobe.MainActivity`.
-
-4. **Pass parameters through the deeplink.** `openApp(activityName:url:)` prefers `url` when it
-   is non-empty, which is the only way to configure the probe without adb:
-
-   ```
-   ssvepprobe://run?wave=sine&bright=200&floor=45&gap=3.5&offy=-58&det=hw
-   ```
-
-5. Authenticate, then `installApp`, then `openApp`.
-
-**Keep the APK under ~32 MB.** Above roughly that the transport gives up, and the client sets no
-timeout, so the install hangs forever with no error. `abiFilters += listOf("arm64-v8a")` is
-usually enough — the other ABIs are dead weight on this device.
-
-## B. Over adb
-
-Needs a 5-pin magnetic cable (sold on Taobao; Rokid also ships one through their developer
-programme). Enable ADB in the phone app under Settings -> Glasses -> Developer.
-
-```
-adb install -r app-debug.apk
-adb shell am start -a android.intent.action.VIEW -d "ssvepprobe://run?det=hw&wave=sine"
-adb pull /sdcard/Android/data/com.eegdrone.ssvepprobe/files/
+```sh
+# From the repository root
+cd glasses/RokidSSVEPProbe
+gradle :app:assembleDebug :app:testDebugUnitTest
 ```
 
-Only this route gets you logcat and the frame-interval CSVs. Without it, the on-screen
-breadcrumb log is the only diagnostic channel.
+The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. The app uses
+`arm64-v8a`, min SDK 31 and target SDK 34. These steps build a debug package for local
+testing. A production signing and distribution workflow is outside this repository.
 
-## Calibrating the overlay
+## USB debugging
 
-Camera and waveguide are physically offset, and the parallax depends on distance, so a constant
-correction can only be right at one working range. There is no eye tracking and no depth sensor;
-this is the ceiling.
+Use a data-capable magnetic cable and enable debugging through the developer settings
+for your glasses. With a single authorized device visible in `adb devices`:
 
-Point at a face and adjust `offy` (px, negative moves the marker up) until the marker sits on
-the eyes. `eyebias` additionally biases the marker off the box centroid toward the eyes, which
-is where people actually fixate — and for SSVEP the flicker has to land where the fovea will be,
-not merely near the face.
+```sh
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell dumpsys package com.eegdrone.ssvepprobe | grep versionName  # expect 1.1-dev
+adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --ei seconds 10
+# After the activity finishes normally
+adb pull /sdcard/Android/data/com.eegdrone.ssvepprobe/files/ ./probe-files/
+```
 
-Changing only the deeplink needs no APK reinstall — rebuild the phone app and press `openApp`.
+Expect two steady outlines and no permission prompt. If an earlier build used a different
+signing key, Android may refuse the update. Back up any measurement files and check
+the signing identity before replacing an installation. See [timing analysis](TIMING.md)
+for CSV details.
+
+## Optional iPhone route with CXR-L
+
+We used Rokid's iOS sample to install the APK over local TCP and open a deep link. The
+sample and SDK must be obtained from [Rokid](https://open.rokid.com/?lang=cn).
+The [Swift file](../ios/ObjectSSVEP.swift) here is a helper for that sample, not a
+standalone Xcode project. SDK versions and firmware may change the workflow.
+
+1. Add the newly built `app-debug.apk` to the iOS app bundle. Confirm the exact name in
+   **Copy Bundle Resources**. Avoid accidentally shipping a previous copy.
+2. Initialize the client in `customApp` mode with `pageName` set to the package above.
+   The sample we used bound to one mode per process. Its `customView` mode lacked
+   app management. Relaunch after changing modes.
+3. Authenticate the session. Use `installApp` with the bundled APK path. In our setup,
+   larger uploads around 32 MB sometimes stalled without a callback. This is a local
+   observation, not a documented store limit. The app's ABI filter keeps the APK smaller.
+4. Call `openApp` with the full activity name above and URL
+   `ssvepprobe://run?wave=preview&seconds=10`. The sample's own demo activity will
+   fail even after a successful install. An explicit URL takes priority in the sample
+   we used.
+5. To propose boxes from a single photo, see [the snapshot workflow](SESSIONS.md).
+   Use USB debugging for logcat and pulling the CSV files.
+
+## Recheck on another headset
+
+Measure the surface, usable band, apparent field of view and camera orientation. Review
+the 480 × 640 bounds in `SessionPlan`, layout in `ProbeView`, angle calculations in
+`MainActivity` and the optional Swift mapping together. Test your controls before using
+any active mode. No other device profile has been verified.

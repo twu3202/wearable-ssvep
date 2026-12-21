@@ -1,118 +1,68 @@
-# Rokid Glasses SSVEP Probe
+# Wearable SSVEP
 
-Measuring what the Rokid Glasses display can actually do, and driving an SSVEP
-(steady-state visual evoked potential) stimulus on it — including markers anchored to faces
-the glasses detect themselves.
+**Visual targets for brain–computer interface research on see-through smart glasses.**
+The first implementation runs on Rokid Glasses. It draws stimuli on the glasses themselves, so a participant can look at something in the room instead of a separate stimulus monitor.
 
-Rokid publishes no display timing figures, and the numbers circulating online turn out to
-belong to a different product. Everything below was measured on the device.
+[简体中文](README.zh-CN.md) · [Build and install](docs/INSTALL.md) · [Session parameters](docs/SESSIONS.md) · [Display measurements](docs/TIMING.md)
 
-## Measured facts
+![Simulated first-person view of a mug and a plant on a table. A hollow green square marks each object and leaves the surface visible.](docs/images/waveguide-view.png)
 
-| | Value | How |
+*Static, AI-generated illustration of two display-space targets. The green outlines represent light added by the waveguide. Their brightness is illustrative. This is neither a through-lens photograph nor a detection or EEG result.*
+
+## What would choosing the mug involve?
+
+1. **Place two targets.** A researcher supplies two rectangles, or a phone proposes regions from a snapshot. The glasses can also locate faces on their own. The device has no built-in concept of “mug” or “plant” in this project.
+2. **Hold their positions.** Draw hollow squares so the objects remain visible. Locking freezes pixels on the display. Turning your head will move the squares relative to the room.
+3. **Tag the choices.** In an active experiment each target varies in brightness at its assigned frequency and phase. A steady-state visual evoked potential (SSVEP) is a brain response to periodic visual stimulation that can be measured with EEG.
+4. **Decode elsewhere.** A separate EEG system would synchronize the recording, estimate which target was attended to, and abstain when uncertain. **This repository ends at stimulus presentation and frame logging.** It includes no EEG acquisition, classifier, eye tracker or command execution.
+
+The portable part today is the stimulus display. A full mobile BCI still needs electrodes, a recorder and a decoder. The Android app can run without a phone after installation.
+
+## Try the still preview
+
+Build from this revision with **JDK 17**, **Android SDK 34** and a local Gradle installation. We used Gradle 9.6.1. See [installation](docs/INSTALL.md) for the SDK setup and the optional phone route.
+
+```sh
+cd glasses/RokidSSVEPProbe
+gradle :app:assembleDebug :app:testDebugUnitTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --ei seconds 10
+```
+
+Expect two stationary green outlines in the center band, with no camera request, modulation or startup flash. They appear at fixed coordinates even if there is nothing on the table. The launcher also opens this preview. **Older builds can flash at launch.** Check for version `1.1-dev` (code 2) before wearing the glasses.
+
+> **Flashing light warning.** Active research modes can provoke seizures in susceptible people. Keep demonstrations in preview. Test active output on an unworn bench setup. Do not use while moving, driving or operating machinery. Human studies require appropriate safety review and supervision. See the [Epilepsy Foundation guidance](https://www.epilepsy.com/what-is-epilepsy/seizure-triggers/photosensitivity).
+
+## Choose a target source
+
+| Source | What runs | What to check |
 |---|---|---|
-| Refresh rate | **59.84 Hz** (claims 60.00) | vsync timestamps via `Choreographer` |
-| Supported modes | **`[60]` only** | `Display.getSupportedModes()` |
-| Frame jitter | **0.96 ms** std | 3800-frame window |
-| Single-vsync intervals | **99.7%** | whole-session histogram |
-| Off-grid intervals | **none** | every gap an integer multiple of 16.71 ms |
-| Surface | 480 x 640, content band y in [80, 560] | `Display`, matches Rokid's guidance |
-| Camera FOV | **~93 deg** horizontal | computed from `SENSOR_INFO_PHYSICAL_SIZE` / focal length |
-| Camera stream | 640 x 360, needs **270 deg** rotation to stand upright | measured |
-| Greyscale | real, ~16 distinguishable steps, smooth at 0.5 Hz | static ramp, judged by eye |
-| Dithering | visible in the darkest ~12% | fine ramp in the dark end |
-| Hardware face detect | `SIMPLE`, max 10 faces | `STATISTICS_INFO_*` |
+| Fixed grid | Android draws 1–12 tiles without a camera. | Baseline timing and separation. The legacy grid uses square waves with zero floor. |
+| Supplied rectangles | Display-space boxes arrive by intent or deep link. | Reproduce a layout, then compare solid patches and rings. A malformed list leaves the target area blank. |
+| One phone snapshot | The optional [Swift helper](ios/ObjectSSVEP.swift) uses Vision for faces, people and salient regions. | Map photo coordinates to the display and reject overlapping targets. Saliency provides locations without object names. |
+| On-glasses faces | Camera2 face rectangles or bundled YuNet inference, then tap to lock. | Compare live and locked placement. The detector locates faces without identifying people. |
 
-Two claims found online that did **not** survive measurement:
+[Session guide](docs/SESSIONS.md) covers deep links, target order, gestures and compatibility with the iOS sample. The Android package and `ssvepprobe://run` scheme are retained for existing integrations.
 
-* "90/120/144/180 Hz" — from a community teardown whose config file also lists Visionox AMOLED
-  and Sharp 4K panels; that is leftover Qualcomm BSP boilerplate, not this device.
-* "60 Hz, 1080p micro-OLED" — that is **Rokid Max**, a different product entirely.
+## What we measured on Rokid Glasses
 
-### What the timing means for SSVEP
-
-Frame intervals are cleanly vsync-quantised with no smearing, so a wall-clock stimulus behaves
-exactly as intended: a dropped frame costs amplitude, never frequency or phase.
-
-At 60 Hz, a **square** wave only stays bit-identical cycle to cycle at frequencies dividing the
-refresh. In the usual 8-16 Hz band that is `60/7, 60/6, 60/5, 60/4` = 8.571 / 10 / 12 / 15 Hz —
-exactly four, and no other refresh-locked set in that band is free of second-harmonic
-collisions. More targets therefore require **sampled sinusoidal** stimulation, which this panel
-can render because its greyscale is genuine. Keep a DC floor (`floor=45` or so) to stay out of
-the dithered dark end.
-
-## Practical findings
-
-* **The shutter button is unusable.** YodaOS intercepts it at system level and switches to the
-  stock camera UI; no `KeyEvent` reaches a third-party app.
-* **The temple touchpad does deliver keys.** A tap arrives as `KEYCODE_NOTIFICATION(83)` then
-  `KEYCODE_ENTER(66)`; a swipe as `KEYCODE_DPAD_LEFT/RIGHT`. Up/down never arrive.
-* **You can sideload without a cable.** Rokid's own CXR-L sample installs an APK from the phone
-  over local TCP, so a debug-signed APK reaches the glasses with no adb. See `ios/`.
-* **Keep the APK under ~32 MB.** The CXR upload transport stops above roughly that, and the
-  client sets no timeout — the install simply never calls back. Restricting to `arm64-v8a`
-  saved 23 MB of ABIs the glasses can never run.
-
-## Layout
-
-```
-glasses/RokidSSVEPProbe/   Android app: timing probe + SSVEP stimulus + on-glasses face anchoring
-ios/ObjectSSVEP.swift      Phone-side detection path (Vision), kept for reference
-docs/                      Integration notes
-```
-
-## The app
-
-Three modes, driven from the touchpad:
-
-| Gesture | Action |
+| Historical observation on one device | Interpretation |
 |---|---|
-| Tap | aiming <-> locked |
-| Swipe fwd/back | static mode on/off (fixed grid, camera off) |
+| **59.84 Hz** mean callback rate, **0.96 ms** interval SD reported for a 3,800-frame window | Android frame timestamps. The device advertised a single 60 Hz mode. |
+| **99.7%** of intervals in the one-period bucket | Whole-session histogram. A callback can still miss presentation. |
+| **480 × 640** surface, usable band **y = 80…559** | The renderer draws in the central 480 × 480 area. Black leaves the scene visible. |
+| About **16** visible green steps, dithering near black | Visual inspection only. Optical luminance and phase still need measurement. |
 
-**Aiming** streams the camera and flickers a marker on each detected face, following it.
-**Locked** freezes those markers so the stimulus stops moving — a target that tracks a face
-would shift its retinal position throughout the decoding window and weaken the response being
-recorded. **Static** is the plain grid for stimulus work with no vision involved.
+These figures come from the original probe notes. The raw session is unavailable here. They do not establish emitted-light timing or decoding accuracy. [Measurement notes](docs/TIMING.md) explain the limits and provide a repeatable analysis workflow.
 
-Every parameter is settable from the launch deeplink, so tuning needs no rebuild:
-
+```sh
+# From the repository root, after pulling a CSV
+python3 tools/frame_stats.py /path/to/frames_123.csv
+python3 -m unittest discover -s tools
 ```
-ssvepprobe://run?wave=sine&bright=200&floor=45&freqs=8.0,8.7,9.4&gap=3.5&offy=-58&det=hw
-```
 
-`wave` square|sine|ramp|idle · `bright` `floor` 0-255 · `gap` target separation in degrees ·
-`offy` vertical calibration in px · `det` hw|yunet|blob · `hud` 0 to hide the overlay while
-recording · `seconds` auto-exit and dump frame intervals to CSV.
+## Code and attribution
 
-### Detectors
-
-`det=hw` uses the camera ISP's own face rectangles: **zero inference cost**, produced alongside
-every frame, which is what makes a live preview possible. Boxes are loose — it is tuned to
-assist autofocus — but that is acceptable while merely aiming.
-
-`det=yunet` runs YuNet on ONNX Runtime: tighter boxes and much better on small/distant faces,
-at ~140 ms per pass on this hardware. The decode was verified against OpenCV's reference
-`FaceDetectorYN` before porting, and the app self-tests it at launch against a bundled image
-with a known answer (`SELFTEST OK` in the breadcrumb log).
-
-### Debugging without adb
-
-Installed over CXR-L there is no logcat, so the app keeps a small **breadcrumb log** in internal
-storage and paints its tail on screen. It survives restarts and records uncaught exceptions,
-including on the camera thread. It exists because an early bug restarted the Activity mid-capture
-and took every explanation with it.
-
-## Licence and attribution
-
-Our code is MIT (see `LICENSE`).
-
-* **YuNet** (`app/src/main/assets/yunet*.onnx`) is from
-  [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet),
-  by Shiqi Yu and Wei Wu. Redistributed under its own licence; not our work.
-  `yunet_320.onnx` is the same weights re-exported at 320x320 input.
-* `selftest_320x240.gray` is derived from `skimage.data.astronaut()`, a NASA public-domain
-  photograph.
-* **The Rokid CXR-L SDK is deliberately NOT included here.** It is distributed by Rokid under
-  `Copyright 2025 Rokid` with no redistribution licence. Get it from
-  [Rokid's developer site](https://open.rokid.com/sdk?lang=zh).
+- [Android project](glasses/RokidSSVEPProbe/) · [iOS helper](ios/ObjectSSVEP.swift) · [Offline analysis](tools/frame_stats.py). Project code is [MIT licensed](LICENSE).
+- `yunet.onnx` and `yunet_320.onnx` use [OpenCV Zoo YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) by Shiqi Yu and Wei Wu under the [upstream license](https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE). The [license text](glasses/RokidSSVEPProbe/app/src/main/assets/YuNet-LICENSE.txt) ships in the APK. The latter model uses a 320 × 320 input. The test frame derives from the NASA photograph distributed as `skimage.data.astronaut()`.
+- Obtain the optional CXR-L SDK and sample directly from [Rokid](https://open.rokid.com/?lang=cn). Neither is distributed here. This is an independent research project.
