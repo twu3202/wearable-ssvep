@@ -1,19 +1,23 @@
 # Wearable SSVEP
 
-**让刺激目标出现在眼前的实物旁边。** 这个研究项目把稳态视觉诱发电位（SSVEP）实验的显示端放到光波导眼镜上。第一套实现运行在 Rokid Glasses 上，装好后可独立渲染，无需让人一直面对电脑显示器。
+**把视觉刺激放进眼前的真实场景。** 这套研究工具在光波导眼镜上绘制目标、记录帧间隔。首个实现运行在 Rokid Glasses 上，装好后可以独立显示刺激，无需一直面对电脑屏幕。
 
-[English](README.md) · [编译与安装](docs/INSTALL.md) · [启动参数](docs/SESSIONS.md) · [时序测量](docs/TIMING.md)
+[English](README.md) · [编译与安装](docs/INSTALL.md) · [目标布局](docs/SESSIONS.md) · [时序测量](docs/TIMING.md)
 
-![第一人称模拟视野，桌上杯子和盆栽各叠加一个绿色空心方框，仍能看清物体表面。](docs/images/waveguide-view.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/drone-still.jpg">
+  <img src="docs/images/drone-waveguide.gif" width="100%" alt="山谷中悬停的无人机，机身上叠加一块轻微移动的实心绿色光块。">
+</picture>
 
-*AI 生成的静态示意图。绿框模拟光波导叠加的光，亮度仅供示意。图中没有使用镜片实拍、实物识别结果或脑电数据。*
+*光波导视野模拟 · [查看静帧](docs/images/drone-still.jpg)*。背景由 AI 生成。实心绿块缓慢移动，亮度恒定，动画没有实验频闪。当前应用没有接入无人机跟踪或飞控。
 
-## 怎样用这两个方框做选择实验
+## 物体移动时，绿块应该留在哪里？
 
-1. **放置目标。** 可以直接指定两个矩形，也可以让手机用一张照片找出人脸、人体或显著区域。手机找出的区域不带“杯子”“盆栽”这样的物品类别。眼镜端另有独立的人脸检测。
-2. **锁住位置。** 空心方框保留物体中间的纹理。锁定后固定的是显示像素，转头后不会自动跟随房间里的物体。
-3. **编码选项。** 实验模式让两个目标按指定的频率与相位改变亮度。周期性视觉刺激可以在 EEG 中诱发相应的稳态响应。
-4. **外部解码。** 另接脑电设备，同步测量刺激和脑电，再判断使用者注视了哪一项。证据不足时应允许不选。**本仓库目前实现刺激呈现与帧间隔记录，尚未接入 EEG 采集、分类、眼动追踪或执行控制。**
+想象你正看着上方的无人机。绿块跟随机身，能一直指向它，却也在视野中移动。把绿块锁在眼镜的显示坐标上，无人机又可能飞出框外。如果把绿块移到旁边，镜头和机身更容易看清，但两架无人机交错时，使用者可能认错绿块对应的对象。
+
+这个取舍会影响稳态视觉诱发电位（SSVEP）实验。周期性的视觉刺激可以在脑电中诱发相应的稳态响应。在实验模式下，研究者给不同选项分配频率和相位，外部 EEG 系统同步记录后，就可以尝试判断使用者关注了哪一项。
+
+**本仓库实现刺激呈现和帧间隔记录。** 支持指定矩形、固定网格，以及人脸标记的跟随与锁定。脑电采集、意图解码、通用物体跟踪和设备控制仍需另行接入。
 
 ## 先看不闪烁的预览
 
@@ -30,6 +34,12 @@ adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --
 
 > **频闪风险。** 主动刺激可能诱发光敏性发作。公开展示请保持静态预览，主动刺激先在无人佩戴的台架上验证。行走、驾驶及操作机械时请勿使用。涉及人的实验需进行适当的安全审查并有人监督。[光敏风险说明](https://www.epilepsy.com/what-is-epilepsy/seizure-triggers/photosensitivity)
 
+想看和无人机动图相同比例的**实心绿块**，可用当前版本运行下方命令。眼镜只叠加绿色光块，背景是你眼前的实景。绿块固定显示 10 秒。
+
+```sh
+adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --es boxes 136,284,208,72 --es style fill --ei bright 100 --ei seconds 10
+```
+
 ## 四条实验路径
 
 | 路径 | 已实现 | 适合检查 |
@@ -41,6 +51,15 @@ adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --
 
 保留原 Android 包名与 `ssvepprobe://run` 深链，方便已有手机端继续接入。其他型号眼镜的坐标、亮度、实际刷新与按键行为需要重新验证。
 
+<details>
+<summary>对照示例 · 在两件日常物品上放置空心框</summary>
+
+![桌上的杯子与盆栽各有一个空心绿框。](docs/images/waveguide-view.png)
+
+*AI 生成的桌面示意图。* 空心框保留中心纹理，发光面积也更小。可以在相同位置、背景和实测亮度下比较两种样式。[手机辅助代码](ios/ObjectSSVEP.swift)能找出显著区域，但不会给出“杯子”这样的物品类别。
+
+</details>
+
 ## 已有数据能说明什么
 
 原项目在一台 Rokid Glasses 上记录到约 **59.84 Hz** 的帧回调，报告的 3,800 帧窗口间隔标准差为 **0.96 ms**，整段记录中 **99.7%** 落在单个周期附近。系统声明 60 Hz，绘制面为 480 × 640，中间 480 × 480 可放目标。肉眼可分辨约 16 档绿色，接近黑色时能看到抖动。
@@ -51,5 +70,7 @@ adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --
 python3 tools/frame_stats.py /path/to/frames_123.csv
 python3 -m unittest discover -s tools
 ```
+
+## 许可与署名
 
 本版自有代码采用 [Apache-2.0](LICENSE)，此前按 [MIT](docs/history/MIT.txt) 发布的版本保留原许可。第三方组件沿用各自许可。YuNet 权重、ONNX Runtime 和测试图来源见 [NOTICE](NOTICE) 及[英文版署名](README.md#code-and-attribution)。[Rokid 官方 SDK 与样例](https://open.rokid.com/?lang=cn)需另行获取。本项目为独立研究。

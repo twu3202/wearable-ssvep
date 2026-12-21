@@ -1,22 +1,23 @@
 # Wearable SSVEP
 
-**Visual targets for brain–computer interface research on see-through smart glasses.**
-The first implementation runs on Rokid Glasses. It draws stimuli on the glasses themselves, so a participant can look at something in the room instead of a separate stimulus monitor.
+**Put visual stimuli in the scene you’re looking at.** Wearable SSVEP is a research toolkit for optical see-through glasses. The first implementation draws targets and measures frame timing directly on Rokid Glasses, without a separate stimulus monitor.
 
-[简体中文](README.zh-CN.md) · [Build and install](docs/INSTALL.md) · [Session parameters](docs/SESSIONS.md) · [Display measurements](docs/TIMING.md)
+[简体中文](README.zh-CN.md) · [Build and install](docs/INSTALL.md) · [Target layouts](docs/SESSIONS.md) · [Display measurements](docs/TIMING.md)
 
-![Simulated first-person view of a mug and a plant on a table. A hollow green square marks each object and leaves the surface visible.](docs/images/waveguide-view.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/drone-still.jpg">
+  <img src="docs/images/drone-waveguide.gif" width="100%" alt="A filled green patch moves gently over a hovering camera drone in an alpine valley.">
+</picture>
 
-*Static, AI-generated illustration of two display-space targets. The green outlines represent light added by the waveguide. Their brightness is illustrative. This is neither a through-lens photograph nor a detection or EEG result.*
+*Concept view through the waveguide · [Still image](docs/images/drone-still.jpg).* The filled green patch moves over an AI-generated scene at constant brightness. It illustrates a placement problem. The app does not track or fly a drone, and this loop contains no experimental flicker.
 
-## What would choosing the mug involve?
+## What happens when the object moves?
 
-1. **Place two targets.** A researcher supplies two rectangles, or a phone proposes regions from a snapshot. The glasses can also locate faces on their own. The device has no built-in concept of “mug” or “plant” in this project.
-2. **Hold their positions.** Draw hollow squares so the objects remain visible. Locking freezes pixels on the display. Turning your head will move the squares relative to the room.
-3. **Tag the choices.** In an active experiment each target varies in brightness at its assigned frequency and phase. A steady-state visual evoked potential (SSVEP) is a brain response to periodic visual stimulation that can be measured with EEG.
-4. **Decode elsewhere.** A separate EEG system would synchronize the recording, estimate which target was attended to, and abstain when uncertain. **This repository ends at stimulus presentation and frame logging.** It includes no EEG acquisition, classifier, eye tracker or command execution.
+Imagine watching the drone above. A patch that follows it stays aligned with the aircraft, but moves across the display. Freeze the patch and the drone can drift out of it. Move the patch to one side and the camera stays visible, but now the viewer has to associate the patch with the right object.
 
-The portable part today is the stimulus display. A full mobile BCI still needs electrodes, a recorder and a decoder. The Android app can run without a phone after installation.
+The trade-off matters for a **steady-state visual evoked potential (SSVEP)**, a brain response to periodic visual stimulation. In an experiment, different targets can vary in brightness at different frequencies and phases. A synchronized EEG system can use those responses to estimate which target the viewer attends to.
+
+**This repository covers stimulus presentation and frame logging.** You can place rectangles, use a grid, or compare live and locked face markers. EEG acquisition, decoding, general object tracking and device control are separate work.
 
 ## Try the still preview
 
@@ -33,6 +34,12 @@ Expect two stationary green outlines in the center band, with no camera request,
 
 > **Flashing light warning.** Active research modes can provoke seizures in susceptible people. Keep demonstrations in preview. Test active output on an unworn bench setup. Do not use while moving, driving or operating machinery. Human studies require appropriate safety review and supervision. See the [Epilepsy Foundation guidance](https://www.epilepsy.com/what-is-epilepsy/seizure-triggers/photosensitivity).
 
+To preview a **filled** rectangle with the same proportions as the drone overlay, use the current build and run the command below. The marker stays still for ten seconds. The glasses supply the green light and you supply the scene.
+
+```sh
+adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --es boxes 136,284,208,72 --es style fill --ei bright 100 --ei seconds 10
+```
+
 ## Choose a target source
 
 | Source | What runs | What to check |
@@ -43,6 +50,15 @@ Expect two stationary green outlines in the center band, with no camera request,
 | On-glasses faces | Camera2 face rectangles or bundled YuNet inference, then tap to lock. | Compare live and locked placement. The detector locates faces without identifying people. |
 
 [Session guide](docs/SESSIONS.md) covers deep links, target order, gestures and compatibility with the iOS sample. The Android package and `ssvepprobe://run` scheme are retained for existing integrations.
+
+<details>
+<summary>Compare a hollow marker over two everyday objects</summary>
+
+![Two stationary green outlines over a mug and a plant.](docs/images/waveguide-view.png)
+
+*AI-generated tabletop example.* A ring leaves the center visible. Its smaller illuminated area may change the EEG response. Compare both styles at the same locations, with the same background and measured brightness. The [phone helper](ios/ObjectSSVEP.swift) can propose salient regions without knowing which one is the mug.
+
+</details>
 
 ## What we measured on Rokid Glasses
 
