@@ -4,11 +4,21 @@
 
 [简体中文](README.zh-CN.md) · [Download offline rehearsal](https://github.com/twu3202/wearable-ssvep/raw/refs/heads/master/docs/wearable-stage.html) · [Stage guide](stage/) · [Glasses APK source](glasses/RokidSSVEPProbe/stage/) · [Display probe](docs/INSTALL.md)
 
-## Play a take
+## New · Play with a band that follows your beat
 
-Open [wearable-stage.html](docs/wearable-stage.html) locally in a browser. Choose **Ensemble → Auto demo → Start take** for an eight-bar example, or **Manual** to play with the arrow keys. No installation, camera, flashing stimuli or EEG headset needed for rehearsal.
+**[Download Jam](https://github.com/twu3202/wearable-ssvep/raw/refs/heads/master/docs/jam.html)** · [Hear the tempo change](docs/media/jam.m4a) · [Player guide](stage/JAM.md) · [iPhone + Rokid build](ios/README.md)
 
-![Wearable Stage in a browser. Drums and bass are playing in bar two. Chords are queued for bar three.](docs/images/stage-console.png)
+Open the saved page and play the 96 → 120 → 96 BPM demo. To lead the band yourself, wear headphones, select **Microphone** and play four separate hits before starting a groove. Bass and electric piano follow beat by beat. Tap tempo also works. External choices can change the mix on the next available downbeat.
+
+![Jam showing tempo, chords and part changes in the offline demo.](docs/images/jam-console.png)
+
+*The demo uses simulated beats and manual controls.* Jam plays a fixed chord loop. Dense drum patterns and speaker bleed can disrupt tracking.
+
+The optional iPhone workspace bundles Jam and a glasses app. The phone plays the music. The glasses display the current bar, BPM and enabled parts, then send a receipt. Both targets compile and their application messages agree in offline tests. Physical wireless delivery and live EEG remain unverified. This HUD shows steady pads only.
+
+## Fixed-tempo rehearsal and camera cuts
+
+Open [wearable-stage.html](docs/wearable-stage.html) for the original fixed-tempo arranger and cut recorder. The table and Node.js bridge below apply to that version. [View the console](docs/images/stage-console.png)
 
 | Application | ↑ | ↓ | ← | → | Output |
 |---|---|---|---|---|---|

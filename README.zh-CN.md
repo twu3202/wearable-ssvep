@@ -4,11 +4,21 @@
 
 [English](README.md) · [下载离线排练台](https://github.com/twu3202/wearable-ssvep/raw/refs/heads/master/docs/wearable-stage.html) · [应用上手](stage/README.zh-CN.md) · [眼镜端源码](glasses/RokidSSVEPProbe/stage/) · [显示测试工具](docs/INSTALL.md)
 
-## 先排练一遍
+## 新增 · 让乐队跟着你打的拍子走
 
-保存 [wearable-stage.html](docs/wearable-stage.html)，用浏览器打开。选择「音乐合奏 → 自动演示 → 开始排练」，听一段八小节的伴奏。切到「手动排练」后可以点按方块或用方向键控制。页面保持静态，不会频闪。
+**[下载随拍乐队](https://github.com/twu3202/wearable-ssvep/raw/refs/heads/master/docs/jam.html)** · [听变速伴奏](docs/media/jam.m4a) · [中文上手](stage/JAM.zh-CN.md) · [iPhone 与 Rokid](ios/README.md)
 
-![浏览器排练台。第二小节正在播放鼓和贝斯，虚线表示和弦将在第三小节加入。](docs/images/stage-console.png)
+下载 HTML，用浏览器打开。点「播放演示」听速度从 96 加到 120 BPM，再回到 96。要自己领奏，戴上耳机，选「麦克风」，先单独敲四拍再进鼓组。手机逐拍合成贝斯和电钢琴，跟随演奏速度。也能点按打拍，或通过外部解码结果预订下一小节的声部变化。
+
+![随拍乐队显示当前小节、四个和弦及跟随演奏变化的速度曲线。](docs/images/jam-console.png)
+
+*截图展示变速演示和手动声部切换。* 伴奏使用固定的和声循环，密集鼓点和外放回声可能干扰跟拍。
+
+iPhone 工程内置跟拍页和可选的眼镜应用。演奏时由手机处理声音，眼镜显示小节、速度与当前声部并回执。双方已编译并核对消息格式，尚未实测无线通信和真实 EEG。眼镜上的四个绿块在这个模式下保持常亮。
+
+## 原有的定速排练与切镜
+
+打开 [wearable-stage.html](docs/wearable-stage.html) 可按固定速度编配和记录镜头。下表与 Node.js 桥接程序对应这个版本。[查看控制台截图](docs/images/stage-console.png)
 
 | 应用 | 上 | 下 | 左 | 右 | 输出 |
 |---|---|---|---|---|---|

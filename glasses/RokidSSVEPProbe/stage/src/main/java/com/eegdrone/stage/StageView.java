@@ -78,10 +78,16 @@ final class StageView extends View {
     }
 
     void show(StageSession session) {
-        Scene next = "ensemble".equals(session.scene) ? ensemble : drums;
-        String text = session.status();
-        if (scene == next && status.equals(text) && bench == session.bench()) return;
-        bench = session.bench();
+        show("ensemble".equals(session.scene) ? ensemble : drums, session.status(), session.bench());
+    }
+
+    void showEnsemble(String text) {
+        show(ensemble, text, false);
+    }
+
+    private void show(Scene next, String text, boolean animate) {
+        if (scene == next && status.equals(text) && bench == animate) return;
+        bench = animate;
         scene = next;
         status = text;
         if (!bench) {

@@ -1,5 +1,7 @@
 # Wearable Stage for Android
 
+For the optional CXR-S build and companion protocol see [iPhone + Rokid](../../../ios/README.md). The rest of this page covers the default build.
+
 This API 31+ display has no camera, model, decoder or native libraries. It uses
 the same 480 × 640 layout as [the host](../../../stage/public/scenes.json).
 Gradle copies it, LICENSE and NOTICE into the APK. From the Android project

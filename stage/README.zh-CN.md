@@ -1,5 +1,7 @@
 # Wearable Stage 上手
 
+需要跟随演奏者速度时，打开[随拍乐队](JAM.zh-CN.md)。本页介绍定速排练与鼓手切镜。
+
 [下载单文件排练台](https://github.com/twu3202/wearable-ssvep/raw/refs/heads/master/docs/wearable-stage.html) · [鼓手切镜示例](../docs/media/drum-cuts.mp4) · [八小节合奏试听](../docs/media/ensemble.m4a) · [完整接口说明](README.md)
 
 保存 HTML 后用浏览器打开。选「音乐合奏 → 自动演示 → 开始排练」，100 BPM 下约 19.2 秒。先听鼓和贝斯进场，再听和弦加入，最后鼓退出，留出自己演奏的位置。也可以切到「手动排练」，点按方块或用方向键。在合奏结束后下载 WAV，在切镜结束后下载 JSON 或 CSV。手机的文件预览器可能禁用脚本，请用支持 JavaScript 和 Web Audio 的浏览器打开，播放时保持页面在前台。

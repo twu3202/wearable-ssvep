@@ -127,26 +127,8 @@ export class Session {
     if (manual !== (this.input === 'manual')) return this.reject('wrong-input');
     const index = this.config.pads.findIndex(p => p.slot === event.slot);
     if (!manual) {
-      const { seq, atMs, confidence, slot } = event;
-      if (event.version !== this.config.version || !Number.isSafeInteger(seq) || seq < 0 ||
-          !Number.isSafeInteger(atMs) || !Number.isFinite(confidence) ||
-          confidence < 0 || confidence > 1 || (slot === null ? confidence !== 0 : index < 0)) return this.reject('invalid');
-      if (seq <= this.lastSeq) return this.reject('out-of-order');
-      this.lastSeq = seq;
-      if (atMs < this.startMs || now - atMs > MAX_AGE_MS || atMs > now + 100) return this.reject('stale');
-      if (this.input === 'linked' && (!this.bench || now - this.lastPortal > LINK_MS ||
-          atMs < this.benchSince)) return this.reject('no-active-display');
-      // A delayed rest window must not unlock a newer command.
-      if (atMs <= this.lastWindow) return this.reject('old-window');
-      this.lastWindow = atMs;
-      if (slot === null) {
-        this.held = false;
-        return { accepted: false, reason: 'released' };
-      }
-      if (confidence < 0.8) return this.reject('low-confidence');
-      if (this.held) return this.reject('held');
-      if (now - this.lastCommit < 500) return this.reject('cooldown');
-      this.held = true;
+      const filtered = checkWindow(this, event, index, now, this.config.version);
+      if (filtered) return filtered.reason === 'released' ? filtered : this.reject(filtered.reason);
     }
     if (index < 0) return this.reject('invalid');
     const { id, label } = this.config.scenes[this.scene].actions[index];
@@ -203,4 +185,31 @@ export class Session {
     const count = this.startedBars();
     return { ...body, bpm, durationMs: state.durationMs, bars: this.bars.slice(0, count) };
   }
+}
+
+// Both clocks share decision semantics. A confirmed rest unlocks the next
+// choice, even when the backing is waiting for the musician's next downbeat.
+export function checkWindow(gate, event, index, now, version) {
+  const deny = reason => ({ accepted: false, reason });
+  const { seq, atMs, confidence, slot } = event;
+  if (event.version !== version || !Number.isSafeInteger(seq) || seq < 0 ||
+      !Number.isSafeInteger(atMs) || !Number.isFinite(confidence) ||
+      confidence < 0 || confidence > 1 || (slot === null ? confidence !== 0 : index < 0)) return deny('invalid');
+  if (seq <= gate.lastSeq) return deny('out-of-order');
+  gate.lastSeq = seq;
+  if (atMs < gate.startMs || now - atMs > MAX_AGE_MS || atMs > now + 100) return deny('stale');
+  if (gate.input === 'linked' && (!gate.bench || now - gate.lastPortal > LINK_MS ||
+      atMs < gate.benchSince)) return deny('no-active-display');
+  // A delayed rest window must not unlock a newer command.
+  if (atMs <= gate.lastWindow) return deny('old-window');
+  gate.lastWindow = atMs;
+  if (slot === null) {
+    gate.held = false;
+    return deny('released');
+  }
+  if (confidence < 0.8) return deny('low-confidence');
+  if (gate.held) return deny('held');
+  if (now - gate.lastCommit < 500) return deny('cooldown');
+  gate.held = true;
+  return null;
 }

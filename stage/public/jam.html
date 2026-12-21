@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111518">
+<title>Jam · Wearable Stage</title>
+<link rel="stylesheet" href="./jam.css">
+</head>
+<body>
+<header><strong><svg viewBox="0 0 36 24" width="35" aria-hidden="true"><path d="M3 9v6M10 5v14M17 2v20M24 7v10M31 10v4" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>Wearable Stage</strong><button id="lang">中文</button></header>
+<main>
+<section class="lead"><h1 data-zh="随拍乐队">Live ensemble</h1><p data-zh="你打四拍，贝斯和电钢琴跟进。">Count four beats. Bass and piano join you.</p></section>
+<div class="columns">
+<section class="board">
+<div class="line"><span id="mode"></span><span class="mono" id="pos"></span></div>
+<div class="readout"><strong id="speed">–</strong><span>BPM</span><div class="beats" id="beats"><i></i><i></i><i></i><i></i></div></div>
+<div class="grid" id="chords"><b>Dm9</b><b>G13</b><b>Cmaj9</b><b>A9</b></div>
+<div class="trace"><span data-zh="速度轨迹">Tempo history</span><span class="mono" id="range"></span></div>
+<svg id="graph" viewBox="0 0 500 108" preserveAspectRatio="none" aria-label="Tempo over the last 32 beats">
+<path d="M0 14H500 M0 54H500 M0 94H500" stroke="#344347" stroke-dasharray="3 4"/>
+<path id="shade" fill="#9befac" opacity=".07"/><path id="curve" fill="none" stroke="#a4efb3" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
+<div class="line end"><span id="msg" role="status"></span><span class="mono" id="quality"></span></div>
+</section>
+<section class="side">
+<div class="settings">
+<label><span data-zh="节拍来源">Follow</span>
+<select id="source"><option value="demo" data-zh="变速演示">Tempo demo</option><option value="tap" data-zh="手动打拍">Tap tempo</option><option value="mic" data-zh="麦克风">Microphone</option></select></label>
+<label><span data-zh="参考速度">BPM hint</span><input required id="hint" type="number" min="60" max="180" value="100" disabled></label>
+</div>
+<button class="primary" id="go"></button>
+<button id="tap" hidden data-zh="打拍 · 空格键">Tap · Space</button>
+<p id="guide"></p>
+<div class="line"><h2 data-zh="下小节编配">Next bar</h2><span id="queue"></span></div>
+<div class="padgrid">
+<button data-slot="up" id="kick" aria-pressed="false"><i></i><span data-zh="鼓">Drums</span><small>↑</small></button>
+<button data-slot="left" id="bass" aria-pressed="true"><i></i><span data-zh="贝斯">Bass</span><small>←</small></button>
+<button data-slot="right" id="keys" aria-pressed="true"><i></i><span data-zh="电钢琴">Piano</span><small>→</small></button>
+<button data-slot="down" id="undo"><span data-zh="撤销">Undo</span><small>↓</small></button>
+</div>
+</section>
+</div>
+<div class="tools">
+<div class="links"><span id="local"></span><span id="hud" hidden></span></div>
+<div class="exports"><button id="json" disabled>JSON ↓</button><button id="wav" disabled>WAV ↓</button></div>
+</div>
+<details><summary data-zh="接入与延迟校准">Inputs and timing</summary>
+<div class="options">
+<label><input type="checkbox" id="decoder"><span data-zh="用外部 SSVEP 结果选择声部，禁用手动切换">External SSVEP control · disables manual pads</span></label>
+<label><input type="number" id="offset" min="-150" max="150" value="0"><span data-zh="毫秒 · 负数让伴奏提前">ms · negative plays earlier</span></label>
+</div></details>
+<footer data-zh="4/4 拍 · 固定和弦进行 · 伴奏在本机合成。麦克风模式分析音量变化，不保存录音。">4/4 · Fixed chord loop · Local synthesis. Microphone mode measures changes in level without saving audio.</footer>
+</main>
+<script type="module" src="./jam-ui.mjs"></script>
+</body></html>

@@ -10,3 +10,30 @@ node_modules/
 /takes/
 /stage/takes/
 /stage/dist/
+
+# Local integrations and non-distributable work
+.private/
+private/
+*.local.*
+*_instrument*/
+*_music_demo/
+/stage/public/expr*.mjs
+/stage/test/expr*.test.mjs
+
+# Local reports, analysis, measurements and working files
+research/
+reports/
+papers/
+notes/
+evidence/
+bench/
+output/
+tmp/
+*调研*
+*研究对照*
+*.pdf
+*.tex
+*.log
+*.bundle
+*.apk
+*.aar

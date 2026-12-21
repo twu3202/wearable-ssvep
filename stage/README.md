@@ -1,5 +1,7 @@
 # Wearable Stage
 
+For live tempo following, see [Jam](JAM.md). This page covers the fixed-tempo console and camera cuts.
+
 Control a camera cut or a backing part with one of four choices. The glasses draw four pads, an external decoder estimates the choice, and the host turns that choice into an action. The center of the view stays open for the kit or sheet music.
 
 [Offline rehearsal](../docs/wearable-stage.html) · [Drum edit](../docs/media/drum-cuts.mp4) · [Ensemble audio](../docs/media/ensemble.m4a) · [Android display](../glasses/RokidSSVEPProbe/stage/) · [中文上手](README.zh-CN.md)
