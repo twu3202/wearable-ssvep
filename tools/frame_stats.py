@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
 """Choreographer callback intervals. Optical timing requires a light sensor."""
 
 import argparse

@@ -1,9 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
+// Package the same project license and attribution files used by the source tree.
+val licenseAssets = tasks.register<Sync>("prepareLicenseAssets") {
+    from(rootProject.file("../../LICENSE"), rootProject.file("../../NOTICE"))
+    into(layout.buildDirectory.dir("generated/licenseAssets"))
+}
+
 android {
+    sourceSets.getByName("main").assets.srcDir(licenseAssets)
     // Do not compress the model; it is mmap-ed straight from the APK.
     androidResources { noCompress += "onnx" }
 

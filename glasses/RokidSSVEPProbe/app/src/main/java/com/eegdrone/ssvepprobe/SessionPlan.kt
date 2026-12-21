@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package com.eegdrone.ssvepprobe
 
 /** A display-space target. Coordinates refer to the current 480 x 640 device profile. */

@@ -1,0 +1,20 @@
+Wearable SSVEP
+Copyright 2026 twu3202
+
+The project authors license their code in this revision under the Apache
+License, Version 2.0. Earlier MIT releases keep their original license.
+
+This application includes the following components under their own terms.
+
+* YuNet face detection models, Copyright 2020 Shiqi Yu, MIT.
+  The 320 x 320 model is a re-export with a different input shape.
+  See YuNet-LICENSE.txt in the Android assets.
+* ONNX Runtime 1.19.2, Copyright Microsoft Corporation, MIT.
+  See licenses/ONNX-Runtime-MIT.txt and licenses/ONNX-Runtime-ThirdPartyNotices.txt
+  in the Android assets for upstream licensing information.
+* Kotlin standard library, Copyright 2010-2024 JetBrains s.r.o. and
+  respective authors and developers, Apache License, Version 2.0.
+* The bundled detector test frame is derived from the NASA photograph
+  distributed as skimage.data.astronaut (public domain).
+
+Rokid's SDK and iOS sample application are obtained separately.

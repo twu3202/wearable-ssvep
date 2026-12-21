@@ -63,6 +63,7 @@ python3 -m unittest discover -s tools
 
 ## Code and attribution
 
-- [Android project](glasses/RokidSSVEPProbe/) · [iOS helper](ios/ObjectSSVEP.swift) · [Offline analysis](tools/frame_stats.py). Project code is [MIT licensed](LICENSE).
+- [Android project](glasses/RokidSSVEPProbe/) · [iOS helper](ios/ObjectSSVEP.swift) · [Offline analysis](tools/frame_stats.py). Project code in this revision is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for attribution. Earlier versions released under [MIT](docs/history/MIT.txt) retain those terms.
+- Third-party components keep their own licenses. The APK includes the [ONNX Runtime 1.19.2 license and notices](glasses/RokidSSVEPProbe/app/src/main/assets/licenses/).
 - `yunet.onnx` and `yunet_320.onnx` use [OpenCV Zoo YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) by Shiqi Yu and Wei Wu under the [upstream license](https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE). The [license text](glasses/RokidSSVEPProbe/app/src/main/assets/YuNet-LICENSE.txt) ships in the APK. The latter model uses a 320 × 320 input. The test frame derives from the NASA photograph distributed as `skimage.data.astronaut()`.
 - Obtain the optional CXR-L SDK and sample directly from [Rokid](https://open.rokid.com/?lang=cn). Neither is distributed here. This is an independent research project.
