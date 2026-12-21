@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111714">
+<title>Wearable Stage · SSVEP</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M12 1h6v7h-6zM12 22h6v7h-6zM1 12h7v6H1zM22 12h7v6h-7z" fill="currentColor"/></svg> Wearable Stage</div>
+  <div class="meta"><span id="link"></span><button type="button" id="language">中文</button></div>
+</header>
+<main>
+  <nav aria-label="Scenes">
+    <button type="button" id="drums" aria-pressed="true">Drum Director</button>
+    <button type="button" id="ensemble" aria-pressed="false">Ensemble</button>
+  </nav>
+  <section class="desk">
+    <div class="surface">
+      <div class="strip"><span id="mode"></span><time id="clock">00:00.0</time></div>
+      <div id="board">
+        <div class="center"><div id="readout"></div><strong id="focus"></strong><div id="beats" hidden><i></i><i></i><i></i><i></i></div></div>
+      </div>
+      <div class="foot"><span id="source"></span><span id="guide"></span></div>
+    </div>
+    <aside>
+      <div class="controls">
+        <label><span id="inputLabel"></span><select id="input"><option value="manual"></option><option value="decoder"></option><option value="linked"></option></select></label>
+        <label id="tempo" hidden>BPM<input id="bpm" type="number" value="100" step="1" min="60" max="180"></label>
+      </div>
+      <button type="button" id="transport" disabled>Start take</button>
+      <p id="info" role="status"></p>
+      <div class="row"><h2 id="logtitle"></h2><span id="count"></span></div>
+      <ol id="history"></ol>
+      <div class="exports"><button type="button" id="json" disabled>JSON ↓</button><button type="button" id="media" disabled>CSV ↓</button></div>
+    </aside>
+  </section>
+  <section class="notes">
+    <span id="hint"></span>
+    <button type="button" id="sound" hidden></button>
+  </section>
+  <footer><span id="footer"></span><span id="quality"></span></footer>
+</main>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

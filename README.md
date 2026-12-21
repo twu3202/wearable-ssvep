@@ -1,8 +1,27 @@
 # Wearable SSVEP
 
-**Put visual stimuli in the scene you’re looking at.** Wearable SSVEP is a research toolkit for optical see-through glasses. The first implementation draws targets and measures frame timing directly on Rokid Glasses, without a separate stimulus monitor.
+**Four choices for a musician with both hands busy.** Wearable SSVEP pairs solid green targets on optical see-through glasses with a small application layer for decoded EEG choices. Try directing a drum video or arranging a backing track. Both work with simulated input before you connect any hardware.
 
-[简体中文](README.zh-CN.md) · [Build and install](docs/INSTALL.md) · [Target layouts](docs/SESSIONS.md) · [Display measurements](docs/TIMING.md)
+[简体中文](README.zh-CN.md) · [Download offline rehearsal](https://github.com/twu3202/wearable-ssvep/raw/refs/heads/master/docs/wearable-stage.html) · [Stage guide](stage/) · [Glasses APK source](glasses/RokidSSVEPProbe/stage/) · [Display probe](docs/INSTALL.md)
+
+## Play a take
+
+Open [wearable-stage.html](docs/wearable-stage.html) locally in a browser. Choose **Ensemble → Auto demo → Start take** for an eight-bar example, or **Manual** to play with the arrow keys. No installation, camera, flashing stimuli or EEG headset needed for rehearsal.
+
+![Wearable Stage in a browser. Drums and bass are playing in bar two. Chords are queued for bar three.](docs/images/stage-console.png)
+
+| Application | ↑ | ↓ | ← | → | Output |
+|---|---|---|---|---|---|
+| [Drum Director](stage/README.md#drum-director) | Hands | Kick pedal | Wide | Split | [Synthetic three-camera edit](docs/media/drum-cuts.mp4) · JSON, CSV, optional OBS |
+| [Ensemble](stage/README.md#ensemble) | Drums | Undo | Bass | Chords | [Listen to eight bars](docs/media/ensemble.m4a) · WAV and arrangement JSON |
+
+**How the handoff works.** The [lightweight Android display](glasses/RokidSSVEPProbe/stage/) draws the pads and feedback. The [phone callback](stage/README.md#phone-callback) or [local bridge](stage/README.md#host-and-python-decoder) receives a choice, confidence and window timestamp from your decoder. It checks freshness and waits for a confirmed rest between actions. The host can cut immediately or schedule a musical change at a bar boundary. Camera models and audio synthesis stay off the glasses.
+
+To try the bridge, run `node stage/server.mjs` with Node.js 22+, open [the local console](http://127.0.0.1:18765), select **Decoder** and start a take. In another terminal run `python3 stage/decoder.py --demo`. The host saves a JSON file when you finish.
+
+**Validation.** Browser playback, export and simulated decoder input were tested locally. We tested display feedback and disconnect recovery on a 480 × 640 Android emulator over adb reverse. Real Rokid light output, wireless phone integration, live EEG decoding and physical OBS switching are still unverified for Stage. The original timing and camera probe is a separate APK.
+
+## Drone control concept
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/drone-still.jpg">
@@ -11,15 +30,13 @@
 
 *Hands-free control concept · [Still image](docs/images/drone-still.jpg).* Four green pads sit **around one drone**. The slow highlights illustrate the four choices on an AI-generated park scene. They do not reproduce SSVEP flicker or show a decoded command.
 
-## Look at a direction, keep the drone in view
-
 Imagine watching a drone directly through the glasses. To request a move to the right, look at the **right-hand square**. The other three squares mean left, up and down in the viewer’s frame of reference. The center stays clear so you can see the aircraft and its rotors.
 
 In an experiment, each square would have a distinct brightness pattern. Periodic visual stimulation evokes a **steady-state visual evoked potential (SSVEP)**. An external EEG decoder would use that response to infer the attended direction. A crucial fifth outcome is **no command**. Looking at the drone or scanning the scene should leave it alone.
 
-**Available today** · The glasses render fixed targets, log frame intervals and can locate faces. The [four-pad preview](docs/SESSIONS.md#preview-four-directional-pads) draws a steady layout at fixed display coordinates. It has no drone tracking, EEG decoder or flight link.
+**Available today** · The display probe renders fixed targets, logs frame intervals and can locate faces. The [four-pad preview](docs/SESSIONS.md#preview-four-directional-pads) draws a steady layout at fixed display coordinates. It has no drone tracking, EEG decoder or flight link.
 
-## Try the still preview
+## Try the display probe’s still preview
 
 Build from this revision with **JDK 17**, **Android SDK 34** and a local Gradle installation. We used Gradle 9.6.1. See [installation](docs/INSTALL.md) for the SDK setup and the optional phone route.
 
@@ -80,6 +97,6 @@ python3 -m unittest discover -s tools
 ## Code and attribution
 
 - [Android project](glasses/RokidSSVEPProbe/) · [iOS helper](ios/ObjectSSVEP.swift) · [Offline analysis](tools/frame_stats.py). Project code in this revision is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for attribution. Earlier versions released under [MIT](docs/history/MIT.txt) retain those terms.
-- Third-party components keep their own licenses. The APK includes the [ONNX Runtime 1.19.2 license and notices](glasses/RokidSSVEPProbe/app/src/main/assets/licenses/).
+- Third-party components keep their own licenses. The camera probe APK includes the [ONNX Runtime 1.19.2 license and notices](glasses/RokidSSVEPProbe/app/src/main/assets/licenses/).
 - `yunet.onnx` and `yunet_320.onnx` use [OpenCV Zoo YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) by Shiqi Yu and Wei Wu under the [upstream license](https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE). The [license text](glasses/RokidSSVEPProbe/app/src/main/assets/YuNet-LICENSE.txt) ships in the APK. The latter model uses a 320 × 320 input. The test frame derives from the NASA photograph distributed as `skimage.data.astronaut()`.
 - Obtain the optional CXR-L SDK and sample directly from [Rokid](https://open.rokid.com/?lang=cn). Neither is distributed here. This is an independent research project.

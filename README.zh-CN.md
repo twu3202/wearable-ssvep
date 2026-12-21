@@ -1,8 +1,27 @@
 # Wearable SSVEP
 
-**把视觉刺激放进眼前的真实场景。** 这套研究工具在光波导眼镜上绘制目标、记录帧间隔。首个实现运行在 Rokid Glasses 上，装好后可以独立显示刺激，无需一直面对电脑屏幕。
+**双手在打鼓时，也能选择下一个镜头或下一小节的伴奏。** Wearable SSVEP 在光波导眼镜上绘制四个实心绿块，把外部脑电解码器给出的选择变成切镜或编配动作。没有眼镜和 EEG 设备也能先用模拟输入排练。
 
-[English](README.md) · [编译与安装](docs/INSTALL.md) · [目标布局](docs/SESSIONS.md) · [时序测量](docs/TIMING.md)
+[English](README.md) · [下载离线排练台](https://github.com/twu3202/wearable-ssvep/raw/refs/heads/master/docs/wearable-stage.html) · [应用上手](stage/README.zh-CN.md) · [眼镜端源码](glasses/RokidSSVEPProbe/stage/) · [显示测试工具](docs/INSTALL.md)
+
+## 先排练一遍
+
+保存 [wearable-stage.html](docs/wearable-stage.html)，用浏览器打开。选择「音乐合奏 → 自动演示 → 开始排练」，听一段八小节的伴奏。切到「手动排练」后可以点按方块或用方向键控制。页面保持静态，不会频闪。
+
+![浏览器排练台。第二小节正在播放鼓和贝斯，虚线表示和弦将在第三小节加入。](docs/images/stage-console.png)
+
+| 应用 | 上 | 下 | 左 | 右 | 输出 |
+|---|---|---|---|---|---|
+| 鼓手切镜 | 手部 | 脚部 | 全景 | 手脚分屏 | [合成素材三机位剪辑](docs/media/drum-cuts.mp4)、JSON、CSV，可选接 OBS |
+| 音乐合奏 | 开关鼓 | 撤销 | 开关贝斯 | 开关和弦 | [八小节试听](docs/media/ensemble.m4a)、WAV、编配 JSON |
+
+**从选择到动作**　[轻量眼镜应用](glasses/RokidSSVEPProbe/stage/)只画四个绿块和反馈。外部解码器把选择、置信度和采样窗口时间交给[手机回调或本机桥接程序](stage/README.zh-CN.md)。程序过滤过期结果，确认静息后才允许下一次触发。切镜立即记下时间，音乐变化等到下一可用小节再执行。眼镜无需运行相机模型或音频合成。
+
+用 Node.js 22+ 执行 `node stage/server.mjs`，打开[本机排练台](http://127.0.0.1:18765)，选「解码器」并开始。另开终端执行 `python3 stage/decoder.py --demo`，即可向程序送入模拟选择。结束后会保存 JSON。
+
+**验证范围**　已测试浏览器播放、导出、模拟输入，以及 480 × 640 Android 模拟器通过 ADB 转发接收反馈、断线和恢复。Stage 在 Rokid 实机上的光输出、手机无线连接、真人脑电解码和现场 OBS 切换仍待验证。原来的相机和时序测试工具继续作为独立 APK 保留。
+
+## 无人机操控概念
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/drone-still.jpg">
@@ -11,15 +30,13 @@
 
 *免手操控概念演示 · [查看静帧](docs/images/drone-still.jpg)*。四个独立的实心绿块分布在**同一架无人机周围**。公园背景由 AI 生成，缓慢轮流高亮只为说明四个选项，未展示实际刺激频闪或脑电解码结果。
 
-## 看向哪个方块，就选择哪个方向
-
 想象你透过眼镜直接看着面前的无人机。希望它往你视野的右边移动，就注视**右侧绿块**。其余三块分别代表左移、上升、下降。中间留空，机身和旋翼都能看清。
 
 实验时，可以给每个绿块分配不同的亮度变化模式。周期性的视觉刺激能够诱发稳态视觉诱发电位（SSVEP），外部 EEG 解码器据此判断使用者关注的方向。还需要第五种结果，**不发指令**。只看飞机或扫视环境时，系统应保持静默。
 
-**目前能做什么**　眼镜端可以呈现刺激、记录帧间隔、定位人脸。[四方向预览](docs/SESSIONS.md#preview-four-directional-pads)使用固定的显示坐标，绿块常亮。仓库尚未实现无人机跟踪、脑电解码或飞控连接。
+**目前能做什么**　原有测试工具可以呈现刺激、记录帧间隔、定位人脸。[四方向预览](docs/SESSIONS.md#preview-four-directional-pads)使用固定的显示坐标，绿块常亮。仓库尚未实现无人机跟踪、脑电解码或飞控连接。
 
-## 先看不闪烁的预览
+## 显示测试工具的静态预览
 
 需要 JDK 17、Android SDK 34 和本地 Gradle。本次使用 Gradle 9.6.1。手机安装路径见[安装指南](docs/INSTALL.md)。
 

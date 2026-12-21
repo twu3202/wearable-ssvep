@@ -9,3 +9,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "RokidSSVEPProbe"
 include(":app")
+include(":stage")

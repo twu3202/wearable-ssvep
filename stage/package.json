@@ -1,0 +1,20 @@
+{
+  "name": "wearable-ssvep-stage",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "pack": "node pack.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "optionalDependencies": {
+    "obs-websocket-js": "5.0.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

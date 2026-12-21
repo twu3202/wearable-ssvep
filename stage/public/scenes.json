@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "pads": [
+    {"slot":"up",    "x":222, "y":236, "size":36, "hz":8,  "phase":0},
+    {"slot":"down",  "x":222, "y":368, "size":36, "hz":10, "phase":1.5707963267948966},
+    {"slot":"left",  "x":96,  "y":302, "size":36, "hz":12, "phase":3.141592653589793},
+    {"slot":"right", "x":348, "y":302, "size":36, "hz":14, "phase":4.71238898038469}
+  ],
+  "scenes": {
+    "drums": {
+      "name":"Drum Director",
+      "actions":[
+        {"id":"hands", "label":"Hands"},
+        {"id":"kick",  "label":"Kick"},
+        {"id":"wide",  "label":"Wide"},
+        {"id":"split", "label":"Split"}
+      ]
+    },
+    "ensemble": {
+      "name":"Ensemble",
+      "actions":[
+        {"id":"kick", "label":"Drums"},
+        {"id":"undo", "label":"Undo"},
+        {"id":"bass", "label":"Bass"},
+        {"id":"keys", "label":"Chords"}
+      ]
+    }
+  }
+}
