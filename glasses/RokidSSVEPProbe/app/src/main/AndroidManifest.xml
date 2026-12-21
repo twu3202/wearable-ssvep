@@ -7,7 +7,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
-        android:label="SSVEP Probe"
+        android:label="Wearable SSVEP"
         android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
 
@@ -28,7 +28,7 @@
             <!-- Deeplink entry, so the probe can be CONFIGURED from the phone with no cable.
                  CXR-L's openApp(activityName:url:) prefers `url` when it is non-empty and
                  launches it as a deeplink, so from iOS you can send e.g.
-                   ssvepprobe://run?freqs=8.571,10,12,15&targets=4&bright=160&seconds=60
+                   ssvepprobe://run?wave=preview&bright=140&seconds=10
                  which is the only way to change frequencies without adb. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -36,7 +36,6 @@
 import Foundation
 import UIKit
 import Vision
-import RGCxrClient
 
 final class ObjectSSVEP {
 
@@ -203,23 +202,21 @@ final class ObjectSSVEP {
         let boxSpec = boxes.map {
             "\(Int($0.minX)),\(Int($0.minY)),\(Int($0.width)),\(Int($0.height))"
         }.joined(separator: ";")
-        let freqSpec = freqs.prefix(boxes.count).map { String(format: "%.3f", $0) }.joined(separator: ",")
+        let freqSpec = freqs.prefix(boxes.count).map { String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), $0) }.joined(separator: ",")
         return "ssvepprobe://run?wave=\(wave)&bright=\(bright)&floor=\(floor)"
              + "&style=\(style)&ring=\(ring)&flashms=0"
              + "&freqs=\(freqSpec)&boxes=\(boxSpec)"
     }
 
-    /// 60 Hz measured on the glasses at 59.84 Hz. These are refresh-locked (whole frames per
-    /// cycle) and harmonically clean — no target's 2nd or 3rd harmonic lands on another.
-    /// Beyond four targets the square wave has to give way to the sampled sinusoid, which the
-    /// greyscale test showed this panel can render.
+    /// Candidate tags for sampled sine stimuli. They are not all integer divisors of
+    /// the nominal refresh. Check light output and target separation before EEG work.
     static let freqs8: [Double] = [8.549, 9.5, 10.0, 11.0, 12.0, 13.0, 15.0, 16.5]
 
     static func calibrationHint() -> String {
         """
         标定方法：把一个明显的物体放在正前方，看方块偏到哪边。
           方块整体偏移 → 调 offsetX / offsetY（单位：显示像素）
-          方块比物体大/小 → 调 cameraFOVDeg（调大=叠加缩小）
+          目标间距过大或过小 → 调 cameraFOVDeg（调大=中心间距增大）
         当前: camFOV=\(Int(cameraFOVDeg))° dispFOV=\(Int(displayFOVDeg))° off=(\(Int(offsetX)),\(Int(offsetY)))
         """
     }

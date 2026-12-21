@@ -15,8 +15,8 @@ android {
         // Rokid Glasses run YodaOS-Sprite = AOSP Android Go, API 31.
         minSdk = 31
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1-dev"
 
         // The glasses are arm64. Shipping x86, x86_64 and armeabi-v7a as well cost 23 MB of a
         // 46 MB APK and pushed the package past the ~32 MB the CXR upload transport accepts —
@@ -37,6 +37,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     // BUNDLED face detection: the model ships inside the APK. The Play-Services variant
     // (com.google.android.gms:play-services-mlkit-face-detection) would be smaller but needs
     // GMS, and this is AOSP Android Go — GMS may simply not be there. A missing-GMS failure

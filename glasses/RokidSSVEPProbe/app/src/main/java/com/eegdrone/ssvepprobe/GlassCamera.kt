@@ -61,7 +61,7 @@ class GlassCamera(private val activity: Activity) {
     @Volatile private var busy = false
     private var streamSession: android.hardware.camera2.CameraCaptureSession? = null
     private var streamDevice: CameraDevice? = null
-    private var streamReader: ImageReader? = null
+    @Volatile private var streamReader: ImageReader? = null
 
     fun hasPermission(): Boolean =
         activity.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -216,13 +216,19 @@ class GlassCamera(private val activity: Activity) {
             handler = Handler(thread!!.looper)
         }
         streaming = true
+        // Serialize device and session state changes with pause, stop and re-launch.
+        // Pixel copies and per-frame Camera2 metadata still run on the camera thread.
+        val control = Handler(activity.mainLooper)
+        busy = false
         try {
             val chars = manager().getCameraCharacteristics(id)
             val size = pickSize(chars, 640)
             val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 3)
             streamReader = reader
             reader.setOnImageAvailableListener({ r ->
-                val img = r.acquireLatestImage() ?: return@setOnImageAvailableListener
+                if (reader !== streamReader) return@setOnImageAvailableListener
+                val img = try { r.acquireLatestImage() } catch (_: IllegalStateException) { null }
+                    ?: return@setOnImageAvailableListener
                 try {
                     // Drop frames while a detection is still running rather than queueing them:
                     // a backlog would only ever show the wearer where a face WAS.
@@ -232,7 +238,7 @@ class GlassCamera(private val activity: Activity) {
                         val bytes = ByteArray(b.remaining()); b.get(bytes)
                         val l = Luma(bytes, img.width, img.height, pl.rowStride)
                         busy = true
-                        activity.runOnUiThread { onFrame(l) }
+                        activity.runOnUiThread { if (reader === streamReader) onFrame(l) }
                     }
                 } catch (_: Exception) {
                 } finally { img.close() }
@@ -241,10 +247,12 @@ class GlassCamera(private val activity: Activity) {
             @Suppress("MissingPermission")
             manager().openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(device: CameraDevice) {
+                    if (reader !== streamReader) { device.close(); return }
                     streamDevice = device
                     device.createCaptureSession(listOf(reader.surface),
                         object : android.hardware.camera2.CameraCaptureSession.StateCallback() {
                             override fun onConfigured(session: android.hardware.camera2.CameraCaptureSession) {
+                                if (reader !== streamReader) { session.close(); return }
                                 streamSession = session
                                 val req = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
                                 req.addTarget(reader.surface)
@@ -263,21 +271,27 @@ class GlassCamera(private val activity: Activity) {
                                             cs: android.hardware.camera2.CameraCaptureSession,
                                             rq: CaptureRequest,
                                             result: android.hardware.camera2.TotalCaptureResult
-                                        ) { readFaces(chars, result, size.width, size.height) }
+                                        ) { if (reader === streamReader) readFaces(chars, result, size.width, size.height) }
                                     }, handler)
                             }
                             override fun onConfigureFailed(session: android.hardware.camera2.CameraCaptureSession) {
+                                if (reader !== streamReader) { session.close(); return }
                                 lastError = "stream configure failed"; stopStream()
                             }
-                        }, handler)
+                        }, control)
                 }
-                override fun onDisconnected(device: CameraDevice) { stopStream() }
+                override fun onDisconnected(device: CameraDevice) {
+                    device.close()
+                    if (reader === streamReader) stopStream()
+                }
                 override fun onError(device: CameraDevice, error: Int) {
+                    device.close()
+                    if (reader !== streamReader) return
                     lastError = "camera error $error"; stopStream()
                 }
-            }, handler)
+            }, control)
         } catch (e: Exception) {
-            lastError = e.message; streaming = false
+            lastError = e.message; stopStream()
         }
     }
 
@@ -285,11 +299,21 @@ class GlassCamera(private val activity: Activity) {
     fun frameDone() { busy = false }
 
     fun stopStream() {
+        val oldReader = streamReader
+        streamReader = null
         streaming = false; busy = false
+        lastFaces = emptyList()
         try { streamSession?.stopRepeating(); streamSession?.close() } catch (_: Exception) {}
         try { streamDevice?.close() } catch (_: Exception) {}
-        try { streamReader?.close() } catch (_: Exception) {}
-        streamSession = null; streamDevice = null; streamReader = null
+        try { oldReader?.close() } catch (_: Exception) {}
+        streamSession = null; streamDevice = null
+    }
+
+    fun close() {
+        stopStream()
+        thread?.quitSafely()
+        thread = null
+        handler = null
     }
 
     fun capture(onResult: (Luma?) -> Unit) {

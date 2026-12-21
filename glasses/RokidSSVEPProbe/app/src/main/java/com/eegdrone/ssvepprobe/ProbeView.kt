@@ -10,32 +10,9 @@ import android.view.View
 import java.util.ArrayDeque
 
 /**
- * Frame-accurate SSVEP flicker + display timing probe for Rokid Glasses.
- *
- * Two jobs, deliberately in one view:
- *
- *  1. MEASURE. Nobody publishes the refresh rate of these glasses — the JBD panel family can
- *     run to 480 Hz, but what YodaOS actually configures is undocumented, and the one figure
- *     floating around online ("60 Hz") is from Rokid Max, a different product. So we timestamp
- *     every vsync and report the truth.
- *
- *  2. STIMULATE. Render a square-wave flicker that is correct enough to drive a real VEP, so
- *     the same run that measures the display also gives a photodiode something to look at.
- *
- * Timing model, copied deliberately from the desktop stimulus (src/ssvep/stimulus.py):
- * luminance is a function of the WALL CLOCK, never of a frame counter.
- *
- *     lum(t) = sign(sin(2*pi*f*t + phi))
- *
- * A dropped frame therefore costs a sliver of amplitude but never shifts frequency or phase.
- * That property matters far more here than on a monitor: if the glasses thermally throttle
- * mid-session (plausible — a large flickering patch is the worst case for a 49 g device), a
- * frame-counter design would silently drift in frequency, while this one just dims a little.
- *
- * The clock is Choreographer's frameTimeNanos, i.e. the VSYNC timestamp of the frame being
- * produced, not System.nanoTime() at draw time. The frame reaches the eye a fixed number of
- * vsyncs later, which is a CONSTANT phase offset — harmless, and measured away by the
- * photodiode anyway.
+ * Samples the stimulus from Choreographer frame timestamps. A missed callback need not
+ * shift the next requested phase, but it can change the light reaching the eye. Only
+ * an independent optical recording can establish that timing.
  */
 class ProbeView(context: Context, private val cfg: Config) : View(context) {
 
@@ -72,6 +49,7 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
     private val intervals = ArrayDeque<Long>()
     private val allIntervals = ArrayList<Long>(120_000)
 
+    private var firstFrameNanos = 0L
     private var t0Nanos = 0L
     private var lastFrameNanos = 0L
     var frames = 0L; private set
@@ -95,6 +73,7 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
 
     private val callback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
+            if (firstFrameNanos == 0L) firstFrameNanos = frameTimeNanos
             if (t0Nanos == 0L) t0Nanos = frameTimeNanos
             if (lastFrameNanos != 0L) {
                 val dt = frameTimeNanos - lastFrameNanos
@@ -117,7 +96,6 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
      *  if one does arrive it becomes the hands-free trigger for capture. */
     var lastKey: String = "none"
 
-    /** Live waveform, seeded from the config but switchable from the touchpad. */
     /** Boxes set at runtime by on-glasses capture; overrides the ones from the deeplink. */
     var boxesNow: List<Rect>? = null
     /** One-line capture/detect status for the HUD. */
@@ -133,8 +111,7 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
     /** Static mode: the fixed grid, no camera, no detection — the plain SSVEP stimulus. */
     @Volatile var staticMode = false
 
-    var waveNow: String = ""
-        get() = if (field.isEmpty()) cfg.wave else field
+    private val waveNow get() = cfg.wave
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -212,11 +189,15 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
             val f = cfg.freqs[i % cfg.freqs.size]
             val phi = cfg.phases[i % cfg.phases.size]
             val s0 = kotlin.math.sin(2 * Math.PI * f * t + phi)
-            val lum = if (waveNow == "sine") 0.5 * (1.0 + s0) else if (s0 >= 0) 1.0 else 0.0
+            val lum = when (waveNow) {
+                "preview" -> 1.0
+                "sine" -> 0.5 * (1.0 + s0)
+                else -> if (s0 >= 0) 1.0 else 0.0
+            }
             val level = (cfg.floor + ((cfg.brightness - cfg.floor) * lum).toInt()).coerceIn(0, 255)
             tilePaint.color = Color.rgb(0, level, 0)
             if (cfg.style == "ring") {
-                val r = cfg.ringPx
+                val r = minOf(cfg.ringPx, maxOf(1, minOf(b.width(), b.height()) / 2))
                 canvas.drawRect(Rect(b.left, b.top, b.right, b.top + r), tilePaint)
                 canvas.drawRect(Rect(b.left, b.bottom - r, b.right, b.bottom), tilePaint)
                 canvas.drawRect(Rect(b.left, b.top + r, b.left + r, b.bottom - r), tilePaint)
@@ -259,8 +240,10 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
     private fun drawHud(canvas: Canvas, top: Int) {
         if (!cfg.hud) return
         val st = stats()
+        val grid = staticMode && cfg.boxes.isEmpty() && (waveNow == "sine" || waveNow == "square")
+        val output = if (grid) "square 0" else "$waveNow ${cfg.floor}"
         val lines = listOf(
-            "claim ${cfg.claimed}  ${waveNow} ${cfg.floor}-${cfg.brightness}  box=${cfg.boxes.size}",
+            "claim ${cfg.claimed}  $output-${cfg.brightness}  box=${cfg.boxes.size}",
             "KEY: $lastKey   $camStatus",
             "meas %.2f Hz  jit %.2f  worst %.1f  drop %d  n=%d".format(
                 st.fps, st.jitterMs, st.worstMs, st.dropped, st.frames),
@@ -299,6 +282,8 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
         return sb.toString()
     }
 
+    fun launchSummary() = "wave=${cfg.wave} boxes=${cfg.boxes.size} hud=${cfg.hud} flashms=${cfg.syncFlashMs}"
+
     /** Every vsync interval seen so far, in milliseconds — dumped to CSV for offline analysis
      *  (a mean and a std hide bimodal timing, which is exactly the failure mode that kills
      *  SSVEP). */
@@ -312,7 +297,7 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
         // Opening full-field flash: an unambiguous t0 edge for a photodiode taped to the
         // lens, so the EEG recording can be aligned to the stimulus without trusting any
         // clock sync between the glasses, the cap and the laptop.
-        if (cfg.syncFlashMs > 0 && t * 1000 < cfg.syncFlashMs) {
+        if (cfg.syncFlashMs > 0 && nowNanos - firstFrameNanos < cfg.syncFlashMs * 1_000_000L) {
             canvas.drawColor(Color.rgb(0, cfg.brightness, 0))
             return
         }
@@ -325,26 +310,13 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
         if (waveNow == "idle") { drawHud(canvas, top); return }
         if (waveNow == "aim") { drawAim(canvas, top, boxH, w, t); drawHud(canvas, top); return }
         if (waveNow == "ramp") { drawRamp(canvas, top, boxH, w, t); drawHud(canvas, top); return }
-        // Once a capture has run, its result is the whole truth: an EMPTY list means "looked,
-        // found no face", and the correct thing to show for that is nothing. Falling through to
-        // the fixed grid here would put four flickering tiles on screen that correspond to no
-        // object at all — indistinguishable, through the waveguide, from a successful detection.
-        // Static mode ignores every camera-derived box and falls through to the fixed grid
-        // below: pure stimulus, for SSVEP work that has nothing to do with vision.
-        // Explicit modes, no fall-through. Previously an EMPTY preview list dropped through to
-        // the fixed grid below, so "aiming, no face in view" rendered identically to the static
-        // stimulus — which is why the app looked like it booted into static mode and needed
-        // several swipes to escape. It was already aiming; it just had nothing to show.
+        // An empty camera result means no markers. Only an explicit grid uses the tiles.
         if (!staticMode) {
             val live = boxesNow ?: previewBoxes
             if (live.isNotEmpty()) drawBoxes(canvas, t, live)
             drawHud(canvas, top)
             return
         }
-        val captured = if (staticMode) null else boxesNow
-        if (captured != null) { drawBoxes(canvas, t, captured); drawHud(canvas, top); return }
-        val pv = if (staticMode) emptyList() else previewBoxes
-        if (pv.isNotEmpty()) { drawBoxes(canvas, t, pv); drawHud(canvas, top); return }
         if (cfg.boxes.isNotEmpty()) { drawBoxes(canvas, t, cfg.boxes); drawHud(canvas, top); return }
         val n = cfg.nTargets
         val grid = if (n <= 1) 1 else if (n <= 8) 3 else 4
@@ -365,22 +337,8 @@ class ProbeView(context: Context, private val cfg: Config) : View(context) {
             val f = cfg.freqs[i % cfg.freqs.size]
             val phi = cfg.phases[i % cfg.phases.size]
             val s0 = kotlin.math.sin(2 * Math.PI * f * t + phi)
-            // Square is the stronger stimulus but on a 60 Hz panel only refresh-locked
-            // frequencies (60/n) stay bit-identical cycle to cycle. Sampled sinusoid works at
-            // ANY frequency — that is how the 40-target benchmark fits 8.0-15.8 Hz onto 60 Hz
-            // — but it needs real greyscale. If this panel fakes greys with temporal
-            // dithering, sine will look banded and the modulation depth will collapse; that
-            // is exactly what `wave=sine` is here to find out.
-            // Static mode is the plain stimulus, and there it must be a SQUARE wave with no DC
-            // floor: a sinusoid held above `floor` modulates brightness smoothly and reads as
-            // "getting brighter and dimmer" rather than flickering, which is both weaker as a
-            // VEP driver and not what this mode is for. The floor exists to dodge the panel's
-            // dithered dark end during sinusoidal stimulation; a square wave never lingers
-            // there.
-            val sq = staticMode || waveNow != "sine"
-            val lum = if (sq) (if (s0 >= 0) 1.0 else 0.0) else 0.5 * (1.0 + s0)
-            val flr = if (staticMode) 0 else cfg.floor
-            val level = flr + ((cfg.brightness - flr) * lum).toInt()
+            // Preserve the original grid protocol. The sine/floor options apply to boxes.
+            val level = if (s0 >= 0) cfg.brightness else 0
             val (col, row) = cells[i]
             val x = (cx + (col - (grid - 1) / 2.0) * cell - s / 2).toInt()
             val y = (cy + (row - (grid - 1) / 2.0) * cell - s / 2).toInt()

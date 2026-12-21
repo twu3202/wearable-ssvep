@@ -15,7 +15,7 @@ import java.io.File
  * Everything is settable from adb, so a measurement session needs no rebuild:
  *
  *   adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity \
- *       --es freqs "8.571,10,12,15" --ei targets 4 --ef bright 160 --ei seconds 60
+ *       --es wave preview --ei bright 160 --ei seconds 10
  *
  * On exit (or after `seconds`) it writes every vsync interval to
  *   /sdcard/Android/data/com.eegdrone.ssvepprobe/files/frames_<ts>.csv
@@ -30,7 +30,9 @@ class MainActivity : Activity() {
 
     private lateinit var view: ProbeView
     private lateinit var cam: GlassCamera
-    private var detThr = 0.9f
+    private var allowCamera = false
+    private var detectorReady = false
+    private var resumed = false
     private var detMode = "auto"
     private var faceRotation = 270
     private var detMaxN = 12
@@ -48,52 +50,40 @@ class MainActivity : Activity() {
         Breadcrumb.init(this)
         // Log the entry point BEFORE anything else can restart us: an unexpected onCreate is
         // itself the symptom we are chasing, and its intent says who caused it.
-        Breadcrumb.add("onCreate action=${intent?.action} data=${intent?.data}")
+        Breadcrumb.add("onCreate action=${intent?.action}")
 
-        // Keep the panel on and at a fixed brightness. Any adaptive-brightness or dimming
-        // behaviour would amplitude-modulate the stimulus behind our back.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.attributes = window.attributes.apply { screenBrightness = 1.0f }
+        val plan = SessionPlan.parse(str("wave"), str("boxes"), str("det"), int("flashms", 0), str("freqs"))
+        allowCamera = plan.allowCamera
+        val passive = plan.wave == "preview" || plan.wave == "idle"
+        if (!passive) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.attributes = window.attributes.apply { screenBrightness = 1.0f }
+        }
 
-        // Default set: 60/7, 10, 12, 15 — the refresh-locked four from the desktop stimulus.
-        // A malformed parameter must not leave this empty, or the render loop divides by
-        // zero on the first frame.
-        var freqs = (str("freqs") ?: "")
-            .split(",").mapNotNull { it.trim().toDoubleOrNull() }
-            .filter { it > 0.0 }.toDoubleArray()
-        // 12 frequencies, 8.0-15.7 Hz in 0.7 steps — the set from the desktop stimulus. No
-        // second harmonic of any target lands on another. These are NOT refresh-locked at
-        // 59.84 Hz, which is fine: the greyscale test showed this panel renders a real sampled
-        // sinusoid, and sinusoidal stimulation has no whole-frames-per-cycle requirement.
-        if (freqs.isEmpty()) freqs = DoubleArray(12) { 8.0 + 0.7 * it }
+        val freqs = plan.frequencies.toDoubleArray()
         // Joint frequency-phase modulation: 0.5*pi steps, matching the desktop stimulus.
         val phases = DoubleArray(freqs.size) { (it % 4) * 0.5 * Math.PI }
-        val nTargets = int("targets", freqs.size).coerceIn(1, 12)
+        val nTargets = int("targets", freqs.size).coerceIn(1, minOf(12, freqs.size))
         // During a real EEG epoch the HUD must be off: it is a static bright patch that adds
         // light to a see-through display and is exactly the fixation bait that pulls the eyes
         // off the target. On by default for measurement runs, `--ei hud 0` for recordings.
-        val hud = int("hud", 1) != 0
-        val bright = int("bright", 255).coerceIn(1, 255)
+        val hud = int("hud", if (passive) 0 else 1) != 0
+        val bright = int("bright", if (passive) 140 else 255).coerceIn(1, 255)
         val tileFrac = (str("tile")?.toFloatOrNull() ?: 0.80f).toDouble()
-        val syncFlashMs = int("flashms", 500).toLong()
         val seconds = int("seconds", 0)
 
         // floor>0 keeps a sinusoid out of the dithered dark end (see ProbeView.Config.floor).
         val floor = int("floor", 0).coerceIn(0, 254)
         // Detector knobs, settable from the deeplink so they can be tuned on the head instead
         // of via a rebuild-and-reinstall round trip through the phone.
-        detThr = (str("thr")?.toFloatOrNull() ?: 0.9f)
         detMode = (str("det") ?: "hw").trim().lowercase()
         // 270 was found by the ML Kit rotation probe on this hardware and confirmed on the
         // glasses (rot=270 in the HUD); keep it settable in case another unit differs.
         faceRotation = int("rot", 270)
-        // int8=1 swaps in the quantised model (100 KB vs 227 KB, typically a few times faster);
-        // crop=1 runs only the far-field pass. Both are on the URL so latency can be traded for
-        // range on the head, without a rebuild.
         YuNetFaces.cropOnly = int("croponly", 0) != 0
-        detMaxN = int("maxn", 12).coerceIn(1, 12)
-        tMin = str("tmin")?.toDoubleOrNull() ?: 1.8
-        tMax = str("tmax")?.toDoubleOrNull() ?: 3.0
+        detMaxN = int("maxn", 12).coerceIn(1, minOf(12, freqs.size))
+        tMin = str("tmin")?.toDoubleOrNull()?.takeIf { it in 0.1..24.0 } ?: 1.8
+        tMax = str("tmax")?.toDoubleOrNull()?.takeIf { it in tMin..24.0 } ?: maxOf(tMin, 3.0)
         vScale = str("vscale")?.toDoubleOrNull() ?: 1.0
         // Camera-to-eye parallax is real, depth dependent (about 0.8 deg at 1.5 m, 2.3 deg at
         // 0.5 m) and unmeasurable without a depth sensor, so a constant is the honest ceiling —
@@ -103,16 +93,8 @@ class MainActivity : Activity() {
         eyeBias = str("eyebias")?.toDoubleOrNull() ?: 0.35
         gapDeg = str("gap")?.toDoubleOrNull() ?: 3.5
 
-        val wave = (str("wave") ?: "square").trim().lowercase()
-            .let { if (it in setOf("square", "sine", "ramp", "idle", "aim")) it else "square" }
-
-        // boxes=x,y,w,h;x,y,w,h;...  in DISPLAY pixels, from the phone's detector.
-        val boxes = (str("boxes") ?: "").split(";").mapNotNull { spec ->
-            val p = spec.split(",").mapNotNull { it.trim().toIntOrNull() }
-            if (p.size == 4 && p[2] > 0 && p[3] > 0)
-                android.graphics.Rect(p[0], p[1], p[0] + p[2], p[1] + p[3]) else null
-        }
-        val style = (str("style") ?: "fill").trim().lowercase()
+        val boxes = plan.boxes.map { android.graphics.Rect(it.x, it.y, it.x + it.width, it.y + it.height) }
+        val style = if (plan.wave == "preview") "ring" else (str("style") ?: "fill").trim().lowercase()
         val ringPx = int("ring", 10).coerceIn(1, 60)
 
         val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display
@@ -125,25 +107,26 @@ class MainActivity : Activity() {
 
         view = ProbeView(this, ProbeView.Config(
             freqs = freqs, phases = phases, nTargets = nTargets,
-            tileFrac = tileFrac, brightness = bright, syncFlashMs = syncFlashMs, hud = hud,
-            wave = wave, claimed = claimed, floor = floor.coerceAtMost(bright - 1),
+            tileFrac = tileFrac, brightness = bright, syncFlashMs = plan.flashMs, hud = hud,
+            wave = plan.wave, claimed = claimed, floor = floor.coerceAtMost(bright - 1),
             boxes = boxes, style = style, ringPx = ringPx))
         setContentView(view)
 
         cam = GlassCamera(this)
-        // Do NOT request the permission here. Showing a system dialog during onCreate was one
-        // of the suspects for the mid-capture restart, and asking on first use keeps the
-        // startup path clean enough to reason about.
-        // Aiming is the mode this is for; static is the deliberate detour. Without the camera
-        // there is nothing to aim with, so that case starts static instead of showing an empty
-        // screen forever.
-        view.staticMode = !cam.hasPermission()
-        view.camStatus = if (cam.hasPermission()) "aiming..." else "CAM: NO-PERM (swipe=static, tap=ask)"
-        Breadcrumb.add("perm=${cam.hasPermission()}")
-        Thread {
-            Breadcrumb.add(YuNetFaces.selfTest(this))
-            runOnUiThread { if (cam.hasPermission()) startAiming() }
-        }.start()
+        // A phone snapshot and the fixed grid never compete with a previously granted camera.
+        view.staticMode = !allowCamera
+        if (allowCamera) {
+            view.camStatus = if (cam.hasPermission()) "aiming..." else "CAM: tap to request"
+            if (detMode == "yunet") {
+                Thread {
+                    Breadcrumb.add(YuNetFaces.selfTest(applicationContext))
+                    runOnUiThread {
+                        detectorReady = true
+                        startAiming()
+                    }
+                }.start()
+            } else detectorReady = true
+        }
 
         reportDisplay(freqs)
 
@@ -163,24 +146,18 @@ class MainActivity : Activity() {
             val name = android.view.KeyEvent.keyCodeToString(event.keyCode)
             view.lastKey = "$name (${event.keyCode})"
             Breadcrumb.add("KEY $name(${event.keyCode})")
-            // The glasses' own shutter button never gets here — YodaOS grabs it at system level
-            // and swaps to the stock camera UI. The temple touchpad does arrive, as ENTER (a
-            // tap first emits NOTIFICATION, then ENTER), so that is the hands-free control we
-            // actually have. Cycling the waveform from it means square/sine/ramp can be compared
-            // on the head without a phone round-trip and without rebuilding anything.
-            when (event.keyCode) {
-                // Tap = the main action: shoot, find things, flicker on them.
-                android.view.KeyEvent.KEYCODE_ENTER,
-                android.view.KeyEvent.KEYCODE_DPAD_CENTER -> { toggleLock(); return true }
-                // Left/right — the swipe confirmed to arrive on this hardware — drops vision
-                // entirely: plain flickering grid, camera off, for stimulus work that has
-                // nothing to do with detection.
-                android.view.KeyEvent.KEYCODE_DPAD_LEFT,
-                android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { toggleStatic(); return true }
-                // Up/down were going to nudge the vertical offset live, but the touchpad never
-                // delivers those codes on this hardware — verified by watching the HUD's KEY
-                // line while swiping. Offsets are set from the URL instead, which is cheap
-                // because changing only the deeplink needs no APK reinstall.
+            if (allowCamera && event.repeatCount == 0) {
+                when (event.keyCode) {
+                    android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER -> {
+                        if (!cam.hasPermission()) cam.requestPermission()
+                        else if (!view.staticMode && detectorReady) toggleLock()
+                        return true
+                    }
+                    android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        toggleStatic()
+                        return true
+                    }
+                }
             }
         }
         return super.dispatchKeyEvent(event)
@@ -254,6 +231,7 @@ class MainActivity : Activity() {
                 kotlin.math.hypot(dx, dy) < minGap
             }
             if (!clash) out.add(b)
+            if (out.size >= detMaxN) break
         }
         return out
     }
@@ -267,8 +245,7 @@ class MainActivity : Activity() {
             view.resetPhase()
             cam.stopStream()
             Breadcrumb.add("LOCK n=${pv.size}")
-            view.camStatus = "LOCKED n=${pv.size} refining..."
-            if (detMode != "hw") refineOnLock()
+            view.camStatus = "LOCKED n=${pv.size}"
         } else {
             view.boxesNow = null
             Breadcrumb.add("UNLOCK -> aiming")
@@ -277,6 +254,9 @@ class MainActivity : Activity() {
     }
 
     private fun startAiming() {
+        if (!allowCamera || !resumed || !detectorReady || !cam.hasPermission() ||
+            view.staticMode || view.boxesNow != null || isFinishing || isDestroyed) return
+        view.previewBoxes = emptyList()
         view.camStatus = "aiming..."
         cam.startStream { luma -> onFrame(luma) }
     }
@@ -304,10 +284,6 @@ class MainActivity : Activity() {
         val uFovV = if (swap) sensorFov else bufFovV
 
         val crop = uprightCrop(uW, uH, uFovH, uFovV)
-        // Live preview runs on the ISP's own face rectangles. They cost nothing — the hardware
-        // produces them alongside every frame — where YuNet measured prep=243 run=568 per
-        // capture. Looser boxes are an acceptable trade while merely AIMING; the accurate model
-        // is spent once, on the committed selection.
         val faces = if (detMode == "yunet") YuNetFaces.detect(this, luma, crop, faceRotation, uW, uH)
                     else cam.lastFaces.map { toUpright(it, faceRotation) }
 
@@ -332,33 +308,6 @@ class MainActivity : Activity() {
             270 -> android.graphics.RectF(r.top, 1f - r.right, r.bottom, 1f - r.left)
             else -> r
         }
-
-    /** Refine the frozen selection with the accurate model — one inference, once, at the moment
-     *  the choice actually matters. */
-    private fun refineOnLock() {
-        val old = detMode
-        detMode = "yunet"
-        cam.capture { luma ->
-            detMode = old
-            if (luma == null) return@capture
-            val swap = faceRotation == 90 || faceRotation == 270
-            val uW = if (swap) luma.h else luma.w
-            val uH = if (swap) luma.w else luma.h
-            val sensorFov = cam.horizontalFovDeg() ?: 93.0
-            val tanH = kotlin.math.tan(Math.toRadians(sensorFov / 2))
-            val bufFovV = 2 * Math.toDegrees(kotlin.math.atan(tanH * luma.h / luma.w))
-            val crop = uprightCrop(uW, uH, if (swap) bufFovV else sensorFov,
-                                            if (swap) sensorFov else bufFovV)
-            val f = YuNetFaces.detect(this, luma, crop, faceRotation, uW, uH)
-            val boxes = spaceOut(toDisplay(f, crop, uW, uH))
-            if (boxes.isNotEmpty()) {
-                view.boxesNow = boxes
-                view.resetPhase()
-                view.camStatus = "LOCKED yunet n=${boxes.size} run=${YuNetFaces.runMs}"
-                Breadcrumb.add("refine n=${boxes.size}")
-            }
-        }
-    }
 
     private fun toDisplay(faces: List<android.graphics.RectF>, crop: android.graphics.Rect,
                           uW: Int, uH: Int): List<android.graphics.Rect> =
@@ -396,19 +345,14 @@ class MainActivity : Activity() {
         Breadcrumb.add("static=${view.staticMode}")
     }
 
-    private fun cycleWave() {
-        val order = listOf("square", "sine", "ramp", "idle")
-        val next = order[(order.indexOf(view.waveNow).coerceAtLeast(0) + 1) % order.size]
-        view.waveNow = next
-        Log.i(TAG, "wave -> $next")
-    }
-
     /** A second deeplink arrives when the phone has finished detection and wants to replace
      *  the placeholder session with real boxes. singleTop routes it here instead of stacking a
      *  new Activity; recreate() re-runs onCreate so every parameter is re-read. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        Breadcrumb.add("onNewIntent data=${intent.data}")
+        Breadcrumb.add("onNewIntent")
+        allowCamera = false
+        cam.stopStream()
         setIntent(intent)
         recreate()
     }
@@ -418,14 +362,20 @@ class MainActivity : Activity() {
         val ok = res.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
         Breadcrumb.add("permResult granted=$ok")
         view.camStatus = if (ok) "CAM: ready" else "CAM: DENIED"
+        if (ok) startAiming()
     }
 
     override fun onPause() {
         // Never leave the camera streaming in the background: continuous capture plus inference
         // is the worst case for a 49 g device's battery and thermals.
+        resumed = false
         cam.stopStream(); super.onPause(); Breadcrumb.add("onPause")
     }
-    override fun onResume() { super.onResume(); Breadcrumb.add("onResume") }
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        startAiming()
+    }
 
     /** Read a parameter from EITHER an adb intent extra or a deeplink query parameter.
      *
@@ -447,15 +397,6 @@ class MainActivity : Activity() {
     /** What the SYSTEM claims, before we measure anything. Log only — the numbers that
      *  matter come from the vsync timestamps in ProbeView. */
     private fun reportDisplay(freqs: DoubleArray) {
-        // boxes=x,y,w,h;x,y,w,h;...  in DISPLAY pixels, from the phone's detector.
-        val boxes = (str("boxes") ?: "").split(";").mapNotNull { spec ->
-            val p = spec.split(",").mapNotNull { it.trim().toIntOrNull() }
-            if (p.size == 4 && p[2] > 0 && p[3] > 0)
-                android.graphics.Rect(p[0], p[1], p[0] + p[2], p[1] + p[3]) else null
-        }
-        val style = (str("style") ?: "fill").trim().lowercase()
-        val ringPx = int("ring", 10).coerceIn(1, 60)
-
         val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display
                 else @Suppress("DEPRECATION") windowManager.defaultDisplay
         val claimed = d?.refreshRate ?: 0f
@@ -479,6 +420,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        cam.close()
         dumpFrames()
         super.onDestroy()
     }
@@ -490,12 +433,13 @@ class MainActivity : Activity() {
         val dir = getExternalFilesDir(null) ?: return
         val f = File(dir, "frames_${System.currentTimeMillis()}.csv")
         f.bufferedWriter().use { w ->
-            w.write("# measured_fps,%.4f\n".format(st.fps))
-            w.write("# jitter_ms,%.4f\n".format(st.jitterMs))
-            w.write("# worst_ms,%.4f\n".format(st.worstMs))
-            w.write("# frames,%d\n".format(st.frames))
+            w.write("# launch,${view.launchSummary()}\n")
+            w.write("# measured_fps,%.4f\n".format(java.util.Locale.ROOT, st.fps))
+            w.write("# jitter_ms,%.4f\n".format(java.util.Locale.ROOT, st.jitterMs))
+            w.write("# worst_ms,%.4f\n".format(java.util.Locale.ROOT, st.worstMs))
+            w.write("# frames,%d\n".format(java.util.Locale.ROOT, st.frames))
             w.write("interval_ms\n")
-            xs.forEach { w.write("%.6f\n".format(it)) }
+            xs.forEach { w.write("%.6f\n".format(java.util.Locale.ROOT, it)) }
         }
         Log.i(TAG, "measured ${st.fps} Hz, jitter ${st.jitterMs} ms -> ${f.absolutePath}")
     }
