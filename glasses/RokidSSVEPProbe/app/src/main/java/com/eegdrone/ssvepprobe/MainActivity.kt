@@ -96,7 +96,7 @@ class MainActivity : Activity() {
         gapDeg = str("gap")?.toDoubleOrNull() ?: 3.5
 
         val boxes = plan.boxes.map { android.graphics.Rect(it.x, it.y, it.x + it.width, it.y + it.height) }
-        val style = if (plan.wave == "preview") "ring" else (str("style") ?: "fill").trim().lowercase()
+        val style = plan.targetStyle(str("style"))
         val ringPx = int("ring", 10).coerceIn(1, 60)
 
         val d = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display

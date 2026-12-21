@@ -11,8 +11,24 @@ class SessionPlanTest {
     @Test fun launcherShowsStillRings() {
         val plan = SessionPlan.parse(null, null, null, 0)
         assertEquals("preview", plan.wave)
+        assertEquals("ring", plan.targetStyle(null))
         assertEquals(listOf(112, 312), plan.boxes.map { it.x })
         assertFalse(plan.allowCamera)
+    }
+
+    @Test fun filledPreviewShowsOneRectangleWithoutStimulatingOrOpeningCamera() {
+        val plan = SessionPlan.parse("preview", "136,284,208,72", "hw", 500)
+        assertEquals("preview", plan.wave)
+        assertEquals(listOf(Target(136, 284, 208, 72)), plan.boxes)
+        assertEquals("fill", plan.targetStyle("fill"))
+        assertEquals(0L, plan.flashMs)
+        assertFalse(plan.allowCamera)
+    }
+
+    @Test fun activeBoxesKeepTheirFillDefaultAndAcceptRingOverride() {
+        val plan = SessionPlan.parse("sine", pair, null, 0)
+        assertEquals("fill", plan.targetStyle(null))
+        assertEquals("ring", plan.targetStyle("ring"))
     }
 
     @Test fun passiveLaunchesIgnoreFlashAndCamera() {

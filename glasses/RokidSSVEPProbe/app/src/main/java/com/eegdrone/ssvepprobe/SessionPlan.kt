@@ -13,6 +13,12 @@ internal data class SessionPlan(
     val flashMs: Long,
     val frequencies: List<Double> = List(12) { 8.0 + 0.7 * it },
 ) {
+    fun targetStyle(requested: String?): String = when (requested?.trim()?.lowercase()) {
+        "fill" -> "fill"
+        "ring" -> "ring"
+        else -> if (wave == "preview") "ring" else "fill"
+    }
+
     companion object {
         private val preview = listOf(Target(112, 292, 56, 56), Target(312, 292, 56, 56))
         private val idle = SessionPlan("idle", emptyList(), false, 0)

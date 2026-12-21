@@ -6,13 +6,15 @@ plugins {
 }
 
 // Package the same project license and attribution files used by the source tree.
-val licenseAssets = tasks.register<Sync>("prepareLicenseAssets") {
+val licenseAssetsDir = layout.buildDirectory.dir("generated/licenseAssets")
+val prepareLicenseAssets = tasks.register<Sync>("prepareLicenseAssets") {
     from(rootProject.file("../../LICENSE"), rootProject.file("../../NOTICE"))
-    into(layout.buildDirectory.dir("generated/licenseAssets"))
+    into(licenseAssetsDir)
 }
+tasks.named("preBuild") { dependsOn(prepareLicenseAssets) }
 
 android {
-    sourceSets.getByName("main").assets.srcDir(licenseAssets)
+    sourceSets.getByName("main").assets.srcDir(licenseAssetsDir)
     // Do not compress the model; it is mmap-ed straight from the APK.
     androidResources { noCompress += "onnx" }
 

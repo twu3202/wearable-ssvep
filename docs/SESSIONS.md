@@ -4,6 +4,21 @@ The Android app accepts an explicit activity intent with typed extras, or a
 `ssvepprobe://run` URL. String extras use `--es`, integer extras use `--ei`. Extras
 take precedence over query parameters of the same name.
 
+## Preview one filled marker
+
+The [drone illustration](../README.md) uses a solid green rectangle that moves for
+demonstration. The following command previews the same proportions at a **fixed**
+position, centered at (240, 320). The glasses draw the light field alone. There is no
+background photo, drone detector or flight connection. Use a stationary bench target.
+
+```sh
+adb shell am start -n com.eegdrone.ssvepprobe/.MainActivity --es wave preview --es boxes 136,284,208,72 --es style fill --ei bright 100 --ei seconds 10
+```
+
+The companion URL is `ssvepprobe://run?wave=preview&boxes=136,284,208,72&style=fill&bright=100&seconds=10`.
+Changing the style to `ring` leaves the center open. Both preview styles keep the
+display intensity constant and ignore camera and flash requests.
+
 ## Reproduce the two stationary markers
 
 ```sh
@@ -12,15 +27,15 @@ adb shell 'am start -a android.intent.action.VIEW -d "ssvepprobe://run?wave=prev
 ```
 
 The same URL works as the phone's `openApp` URL. Each marker is 56 pixels wide, centered
-at (140, 320) or (340, 320). The foreground scene in the [illustration](../README.md)
-is hypothetical. The preview draws only the outlines, with constant green intensity.
+at (140, 320) or (340, 320). The foreground scene in the [tabletop illustration](images/waveguide-view.png)
+is hypothetical. This command draws only the outlines, with constant green intensity.
 Use the real objects, camera and working distance you intend to study for alignment.
 
 ## Routing
 
 | Input | Result |
 |---|---|
-| No waveform, or `wave=preview` | Still outlines. Optional `boxes` replace the example pair. Camera and flash disabled. |
+| No waveform, or `wave=preview` | Still outlines by default, or a solid field with `style=fill`. Optional `boxes` replace the example pair. Camera and flash disabled. |
 | `wave=idle` | No targets, camera or flash. Can display diagnostics with `hud=1`. |
 | `wave=ramp` | Two grayscale staircases and a 0.5 Hz brightness sweep. No camera or opening flash. |
 | `wave=sine` or `square` with `boxes` | Draw those rectangles in order. Camera permissions and `det` cannot override them. |
@@ -45,7 +60,7 @@ option was never a supported live detector.
 | `boxes` | Up to 12 `x,y,width,height` groups separated by `;` (or `%3B`). Integer display pixels, top-left origin. Each rectangle must fit inside x ∈ [0,480), y ∈ [80,560). A malformed list blanks the target area. |
 | `freqs` | Comma-separated distinct positive Hz values, assigned in order. Default 12 values, 8.0 to 15.7 in steps of 0.7. Phase offsets repeat 0, π/2, π, 3π/2. Invalid lists or too few tags for a supplied active snapshot yield idle. Valid syntax alone does not guarantee resolvable tags. |
 | `targets`, `tile` | Grid count, limited by the frequency count and 12. Tile edge as a fraction of cell size, default 0.80. With four tiles the order is top, bottom, left, right. With two it is **top, bottom**. Supply boxes for left, right. |
-| `style`, `ring` | For active boxes use `fill` (default) or `ring`. Border width 1–60 px, default 10, capped by box size. Preview always uses outlines. |
+| `style`, `ring` | For active boxes use `fill` (default) or `ring`. Border width 1–60 px, default 10, capped by box size. Preview defaults to `ring` and also accepts `fill`. |
 | `bright`, `floor` | Upper green channel value 1–255. Default 140 for preview/idle, 255 otherwise. Lower level for active boxes defaults to 0 and is clamped below the upper value. These are pixel codes. |
 | `maxn`, `gap` | Camera marker cap (also limited by available tags), minimum center spacing in estimated degrees, default 3.5. |
 | `rot`, `tmin`, `tmax`, `eyebias`, `offx`, `offy`, `vscale` | Camera rotation (270°), marker size bounds (1.8–3.0°), upward bias (0.35 × face height), pixel offsets (0,0), vertical scale (1). Tune at a fixed distance. |
